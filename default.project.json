@@ -48,9 +48,9 @@
       "$className": "Lighting",
       "$properties": {
         "GlobalShadows": true,
-        "EnvironmentDiffuseScale": 0.65,
-        "EnvironmentSpecularScale": 0.8,
-        "Brightness": 2.2,
+        "EnvironmentDiffuseScale": 0.5,
+        "EnvironmentSpecularScale": 0.42,
+        "Brightness": 1.55,
         "ClockTime": 17.6
       }
     },

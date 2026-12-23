@@ -397,6 +397,19 @@ function CharacterController.setVehicleMounted(isMounted: boolean): ()
 	if underwaterSwimVelocity ~= nil and isMounted then
 		underwaterSwimVelocity.MaxForce = 0
 	end
+
+	-- Ocultar también en cliente el atuendo y la bufanda del viajero mientras pilota el vehículo cerrado
+	local char = localPlayer.Character
+	if char ~= nil then
+		for _, desc in ipairs(char:GetDescendants()) do
+			if (desc:IsA("BasePart") or desc:IsA("Decal")) and desc.Name ~= "HumanoidRootPart" then
+				desc.LocalTransparencyModifier = if (isMounted or characterHiddenForPhoto) then 1 else 0
+			end
+		end
+	end
+	for _, seg in ipairs(scarfSegmentParts) do
+		seg.LocalTransparencyModifier = if (isMounted or characterHiddenForPhoto) then 1 else 0
+	end
 end
 
 function CharacterController.setVerticalSwimInput(val: number): ()

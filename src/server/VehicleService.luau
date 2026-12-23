@@ -1,8 +1,8 @@
 --!strict
 -- VehicleService.luau
--- Instancia y desmonta el vehículo del mundo activo en el servidor, asignando NetworkOwnership
--- directo al jugador para garantizar cero latencia en los Constraints del cliente y visibilidad
--- limpia para otros Viajeros Silenciosos.
+-- Instancia y desmonta el vehículo del mundo activo en el servidor con NetworkOwnership del jugador.
+-- Al montar, oculta y vuelve sin masa/colisión el cuerpo del personaje para evitar cualquier fusión
+-- visual o asimetría física con el vehículo, restaurándolo intacto al desmontar.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,10 +13,17 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local VehicleCatalogBuilder = require(Shared:WaitForChild("VehicleCatalogBuilder"))
 local WorldRegistry = require(Shared:WaitForChild("WorldRegistry"))
 
+type SavedPartState = {
+	transparency: number,
+	canCollide: boolean,
+	massless: boolean,
+}
+
 local VehicleService = {}
 
 local activeVehicleByUserId: { [number]: Model } = {}
 local activeWeldByUserId: { [number]: WeldConstraint } = {}
+local savedCharStateByUserId: { [number]: { [Instance]: SavedPartState } } = {}
 local vehiclesFolder: Folder? = nil
 
 local function getVehiclesContainer(): Folder
@@ -35,8 +42,60 @@ local function getVehiclesContainer(): Folder
 	return created
 end
 
+local function hideCharacterForVehicle(userId: number, character: Model): ()
+	local saved: { [Instance]: SavedPartState } = {}
+	for _, desc in ipairs(character:GetDescendants()) do
+		if desc:IsA("BasePart") then
+			saved[desc] = {
+				transparency = desc.Transparency,
+				canCollide = desc.CanCollide,
+				massless = desc.Massless,
+			}
+			desc.Transparency = 1
+			desc.CanCollide = false
+			if desc.Name ~= "HumanoidRootPart" then
+				desc.Massless = true
+			end
+		elseif desc:IsA("Decal") then
+			saved[desc] = {
+				transparency = desc.Transparency,
+				canCollide = false,
+				massless = true,
+			}
+			desc.Transparency = 1
+		end
+	end
+	savedCharStateByUserId[userId] = saved
+end
+
+local function restoreCharacterFromVehicle(userId: number, character: Model?): ()
+	local saved = savedCharStateByUserId[userId]
+	savedCharStateByUserId[userId] = nil
+	if saved == nil or character == nil then
+		return
+	end
+
+	for inst, st in pairs(saved) do
+		if inst.Parent ~= nil then
+			if inst:IsA("BasePart") then
+				inst.Transparency = st.transparency
+				inst.CanCollide = st.canCollide
+				inst.Massless = st.massless
+			elseif inst:IsA("Decal") then
+				inst.Transparency = st.transparency
+			end
+		end
+	end
+end
+
 function VehicleService.dismountPlayer(player: Player): ()
 	local userId = player.UserId
+	local prevChassisCF: CFrame? = nil
+
+	local model = activeVehicleByUserId[userId]
+	if model ~= nil and model.PrimaryPart ~= nil then
+		prevChassisCF = model.PrimaryPart.CFrame
+	end
 
 	local weld = activeWeldByUserId[userId]
 	if weld ~= nil then
@@ -46,7 +105,6 @@ function VehicleService.dismountPlayer(player: Player): ()
 		end
 	end
 
-	local model = activeVehicleByUserId[userId]
 	if model ~= nil then
 		activeVehicleByUserId[userId] = nil
 		if model.Parent ~= nil then
@@ -55,6 +113,8 @@ function VehicleService.dismountPlayer(player: Player): ()
 	end
 
 	local char = player.Character
+	restoreCharacterFromVehicle(userId, char)
+
 	if char ~= nil then
 		local hum = char:FindFirstChildOfClass("Humanoid")
 		if hum ~= nil then
@@ -62,9 +122,11 @@ function VehicleService.dismountPlayer(player: Player): ()
 		end
 		local hrp = char:FindFirstChild("HumanoidRootPart")
 		if hrp and hrp:IsA("BasePart") then
-			-- Nivelar rotación vertical al desmontar
-			local pos = hrp.Position + Vector3.new(0, 1.5, 0)
-			local look = hrp.CFrame.LookVector
+			hrp.AssemblyLinearVelocity = Vector3.zero
+			hrp.AssemblyAngularVelocity = Vector3.zero
+			local refCF = prevChassisCF or hrp.CFrame
+			local pos = refCF.Position + Vector3.new(0, 2.6, 0)
+			local look = refCF.LookVector
 			local flatLook = Vector3.new(look.X, 0, look.Z)
 			if flatLook.Magnitude > 0.01 then
 				char:PivotTo(CFrame.lookAt(pos, pos + flatLook.Unit))
@@ -86,14 +148,13 @@ function VehicleService.mountPlayer(player: Player, worldId: string): (boolean, 
 		return false, nil, "Viajero no disponible."
 	end
 
-	-- Verificar despliegue en aire si el vehículo requiere suelo cercano
 	if not cfg.vehicle.canDeployInAir and not cfg.isUnderwater then
 		local rayParams = RaycastParams.new()
 		rayParams.FilterType = Enum.RaycastFilterType.Exclude
 		rayParams.FilterDescendantsInstances = { char, getVehiclesContainer() }
-		local hit = Workspace:Raycast(hrp.Position, Vector3.new(0, -14, 0), rayParams)
+		local hit = Workspace:Raycast(hrp.Position, Vector3.new(0, -18, 0), rayParams)
 		if hit == nil then
-			return false, nil, "Acerca los pies a tierra firme para invocar " .. cfg.vehicle.displayName
+			return false, nil, "Acerca los pies a una superficie para invocar " .. cfg.vehicle.displayName
 		end
 	end
 
@@ -107,7 +168,7 @@ function VehicleService.mountPlayer(player: Player, worldId: string): (boolean, 
 		flatForward = flatForward.Unit
 	end
 
-	local spawnOffsetY = if cfg.vehicle.archetype == "Glider" then 0.8 else 0.4
+	local spawnOffsetY = if cfg.vehicle.archetype == "Glider" then 1.4 else 0.9
 	local spawnPos = hrp.Position + Vector3.new(0, spawnOffsetY, 0)
 	local spawnCF = CFrame.lookAt(spawnPos, spawnPos + flatForward)
 
@@ -122,11 +183,12 @@ function VehicleService.mountPlayer(player: Player, worldId: string): (boolean, 
 		return false, nil, "Error de ensamblaje."
 	end
 
-	-- Sentar/acoplar al viajero sobre el asiento del vehículo
+	-- Ocultar por completo el personaje para que desaparezca limpiamente dentro de la cabina
+	hideCharacterForVehicle(player.UserId, char)
 	hum.PlatformStand = true
-	local seatAtt = chassis:FindFirstChild("PilotSeatAttachment")
-	local seatOffset = if seatAtt and seatAtt:IsA("Attachment") then seatAtt.Position else Vector3.new(0, 1.6, 0)
-	char:PivotTo(chassis.CFrame * CFrame.new(seatOffset))
+	hrp.AssemblyLinearVelocity = Vector3.zero
+	hrp.AssemblyAngularVelocity = Vector3.zero
+	char:PivotTo(chassis.CFrame)
 
 	local pilotWeld = Instance.new("WeldConstraint")
 	pilotWeld.Name = "PilotChassisWeld"

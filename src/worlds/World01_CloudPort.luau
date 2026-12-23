@@ -1,9 +1,13 @@
 --!strict
 -- World01_CloudPort.luau
--- Constructor arquitectónico completo del MUNDO 1: "PUERTO DE LAS NUBES" (Retro-futurismo Metropolitano).
--- Escala megalofóbica real: pasarelas metálicas suspendidas sobre mar de nubes, caseta humana con luz ámbar,
--- 4 torres de amarre ciclópeas (1,400 studs), 3 transatlánticos aéreos colosales (1,150 a 1,850 studs)
--- con deriva lenta sincronizada, y el diminuto Frasco de Especias en el mirador norte.
+-- MUNDO 1: "PUERTO DE LAS NUBES" (Retro-futurismo Metropolitano — Rediseño No Lineal 360°).
+-- Archipiélago portuario aéreo de rutas ramificadas e interconectadas en bucle:
+-- - Rotonda Central de Amarre (amplia plaza abierta ideal para maniobrar la Aeromoto).
+-- - Rama Este/Noreste: Muelle de Carga Este -> Dique Seco de Barlovento -> Puente alto hacia el Norte.
+-- - Rama Norte: Paseo de las Nubes -> Mirador de los Trasatlánticos (vista escénica pura).
+-- - Rama Suroeste: Pasarelas Bajas de Niebla rozando el mar de nubes con molinos y sirenas de bruma.
+-- - Rama Oeste/Noroeste: Isla de Suministros Oeste -> Terraza del Faro de Sotavento (Frasco de especias).
+-- Iluminación PBR natural: cero brillos Neon artificiales en transatlánticos, balizas o faroles.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AssetConfig = require(Shared:WaitForChild("AssetConfig"))
 local Types = require(Shared:WaitForChild("Types"))
+local WorldRegistry = require(Shared:WaitForChild("WorldRegistry"))
 
 local Worlds = ReplicatedStorage:WaitForChild("Worlds")
 local Builder = require(Worlds:WaitForChild("WorldBuilderUtils"))
@@ -20,15 +25,16 @@ local World01_CloudPort = {}
 local COLOR_DECK_DARK = Color3.fromHex("#2b303a")
 local COLOR_DECK_PLATE = Color3.fromHex("#3b424f")
 local COLOR_GIRDER = Color3.fromHex("#1f232b")
-local COLOR_RAIL_CORAL = Color3.fromHex("#e65a3e")
-local COLOR_AMBER_GLOW = Color3.fromHex("#ffb866")
+local COLOR_RAIL_CORAL = Color3.fromHex("#d9583d")
+local COLOR_AMBER_GLASS = Color3.fromHex("#dba05c")
+local COLOR_BEACON_GLASS = Color3.fromHex("#cc5137")
 local COLOR_HULL_BLACK = Color3.fromHex("#1c1d24")
-local COLOR_KEEL_RUST = Color3.fromHex("#a62626")
-local COLOR_SUPER_CREAM = Color3.fromHex("#f0e1c4")
-local COLOR_CLOUD_WARM = Color3.fromHex("#f2c29b")
-local COLOR_CLOUD_DEEP = Color3.fromHex("#c97e63")
+local COLOR_KEEL_RUST = Color3.fromHex("#9e2929")
+local COLOR_SUPER_CREAM = Color3.fromHex("#ebe0c7")
+local COLOR_CLOUD_WARM = Color3.fromHex("#edbda0")
+local COLOR_CLOUD_DEEP = Color3.fromHex("#c27b61")
 
--- Construye un transatlántico aéreo colosal (900 - 1,900 studs de eslora) con Persistent streaming.
+-- Construye un transatlántico aéreo colosal (900 - 1,900 studs) con iluminación natural cálida sin Neon sobreexpuesto.
 local function buildColossalSkyLiner(
 	parent: Instance,
 	index: number,
@@ -60,7 +66,6 @@ local function buildColossalSkyLiner(
 	local bowLength = hullLength * 0.20
 	local sternLength = hullLength * 0.14
 
-	-- Casco central negro mate
 	local mainHull = Builder.makePart({
 		name = "MainHull",
 		size = Vector3.new(beamWidth, hullHeight, midLength),
@@ -72,7 +77,6 @@ local function buildColossalSkyLiner(
 		parent = liner,
 	})
 
-	-- Proa afilada monumental (2 cuñas enfrentadas)
 	Builder.makeWedge({
 		name = "BowUpper",
 		size = Vector3.new(beamWidth * 0.96, hullHeight * 0.62, bowLength),
@@ -93,7 +97,6 @@ local function buildColossalSkyLiner(
 		parent = liner,
 	})
 
-	-- Quilla inferior rojo óxido a todo lo largo
 	Builder.makePart({
 		name = "RustKeel",
 		size = Vector3.new(beamWidth * 0.84, hullHeight * 0.42, midLength + bowLength * 0.7 + sternLength * 0.6),
@@ -104,7 +107,6 @@ local function buildColossalSkyLiner(
 		parent = liner,
 	})
 
-	-- Popa escalonada
 	Builder.makePart({
 		name = "SternSection",
 		size = Vector3.new(beamWidth * 0.82, hullHeight * 0.85, sternLength),
@@ -115,7 +117,6 @@ local function buildColossalSkyLiner(
 		parent = liner,
 	})
 
-	-- Aletas estabilizadoras laterales
 	for _, side in ipairs({ -1, 1 }) do
 		Builder.makePart({
 			name = if side < 0 then "PortStabilizerFin" else "StarboardStabilizerFin",
@@ -130,7 +131,6 @@ local function buildColossalSkyLiner(
 		})
 	end
 
-	-- Superestructura crema Art-Deco en 2 cubiertas
 	local deck1Height = hullHeight * 0.36
 	local deck2Height = hullHeight * 0.28
 	Builder.makePart({
@@ -153,17 +153,19 @@ local function buildColossalSkyLiner(
 		parent = liner,
 	})
 
-	-- Tiras monumentales de ojos de buey cálidos (Neon ámbar) en ambas bandas
+	-- Tiras de ojos de buey cálidos en vidrio ámbar satinado (sin Neon brillante)
 	for _, side in ipairs({ -1, 1 }) do
 		for row = 1, 3 do
 			local yOffset = (row - 2) * (hullHeight * 0.26)
-			local xOffset = side * (beamWidth * 0.505)
+			local xOffset = side * (beamWidth * 0.504)
 			Builder.makePart({
 				name = string.format("HullPortholeStrip_%d_%d", side, row),
-				size = Vector3.new(0.8, hullHeight * 0.045, midLength * 0.82),
+				size = Vector3.new(0.8, hullHeight * 0.04, midLength * 0.80),
 				cframe = baseCFrame * CFrame.new(xOffset, yOffset, 0),
-				color = COLOR_AMBER_GLOW,
-				material = Enum.Material.Neon,
+				color = COLOR_AMBER_GLASS,
+				material = Enum.Material.Glass,
+				transparency = 0.18,
+				reflectance = 0.08,
 				canCollide = false,
 				castShadow = false,
 				parent = liner,
@@ -172,17 +174,18 @@ local function buildColossalSkyLiner(
 
 		Builder.makePart({
 			name = "DeckPortholeStrip_" .. tostring(side),
-			size = Vector3.new(0.8, deck1Height * 0.16, midLength * 0.68),
-			cframe = baseCFrame * CFrame.new(side * (beamWidth * 0.395), hullHeight * 0.5 + deck1Height * 0.55, -midLength * 0.02),
-			color = COLOR_AMBER_GLOW,
-			material = Enum.Material.Neon,
+			size = Vector3.new(0.8, deck1Height * 0.14, midLength * 0.66),
+			cframe = baseCFrame * CFrame.new(side * (beamWidth * 0.394), hullHeight * 0.5 + deck1Height * 0.55, -midLength * 0.02),
+			color = COLOR_AMBER_GLASS,
+			material = Enum.Material.Glass,
+			transparency = 0.18,
+			reflectance = 0.08,
 			canCollide = false,
 			castShadow = false,
 			parent = liner,
 		})
 	end
 
-	-- 3 Chimeneas monumentales inclinadas con banda rojo óxido y penacho de vapor lento
 	local funnelHeight = hullHeight * 0.95
 	local funnelRadius = beamWidth * 0.22
 	local funnelBaseY = hullHeight * 0.5 + deck1Height + deck2Height
@@ -224,8 +227,8 @@ local function buildColossalSkyLiner(
 			NumberSequenceKeypoint.new(1, funnelRadius * 3.2),
 		})
 		steam.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.45),
-			NumberSequenceKeypoint.new(0.7, 0.72),
+			NumberSequenceKeypoint.new(0, 0.52),
+			NumberSequenceKeypoint.new(0.7, 0.78),
 			NumberSequenceKeypoint.new(1, 1),
 		})
 		steam.Lifetime = NumberRange.new(8, 13)
@@ -236,15 +239,15 @@ local function buildColossalSkyLiner(
 		steam.Parent = cap
 	end
 
-	-- Balizas de navegación en proa y popa
 	for _, zFactor in ipairs({ -(midLength * 0.5 + bowLength * 0.85), (midLength * 0.5 + sternLength * 0.85) }) do
 		Builder.makePart({
 			name = "NavBeacon",
 			shape = Enum.PartType.Ball,
-			size = Vector3.new(8, 8, 8),
+			size = Vector3.new(7, 7, 7),
 			cframe = baseCFrame * CFrame.new(0, hullHeight * 0.4, zFactor),
-			color = Color3.fromHex("#ff5a36"),
-			material = Enum.Material.Neon,
+			color = COLOR_BEACON_GLASS,
+			material = Enum.Material.Glass,
+			transparency = 0.22,
 			canCollide = false,
 			castShadow = false,
 			parent = liner,
@@ -263,7 +266,6 @@ local function buildColossalSkyLiner(
 	return liner
 end
 
--- Construye una torre de amarre ciclópea que se hunde en el océano de nubes (1,450 studs de altura total).
 local function buildCyclopeanMooringTower(parent: Instance, name: string, centerPos: Vector3, yawDeg: number): Model
 	local tower = Instance.new("Model")
 	tower.Name = name
@@ -281,7 +283,6 @@ local function buildCyclopeanMooringTower(parent: Instance, name: string, center
 		parent = tower,
 	})
 
-	-- Costillas verticales brutalistas en las 4 esquinas
 	for _, sx in ipairs({ -1, 1 }) do
 		for _, sz in ipairs({ -1, 1 }) do
 			Builder.makePart({
@@ -296,7 +297,6 @@ local function buildCyclopeanMooringTower(parent: Instance, name: string, center
 		end
 	end
 
-	-- Anillos de atraque y brazos de grúa colosales en lo alto
 	for level = 1, 4 do
 		local y = -120 + level * 165
 		Builder.makePart({
@@ -310,7 +310,6 @@ local function buildCyclopeanMooringTower(parent: Instance, name: string, center
 		})
 	end
 
-	-- Brazo de amarre superior
 	Builder.makePart({
 		name = "MooringBoom",
 		size = Vector3.new(26, 22, 260),
@@ -321,14 +320,14 @@ local function buildCyclopeanMooringTower(parent: Instance, name: string, center
 		parent = tower,
 	})
 
-	-- Tira luminosa de advertencia aérea
 	Builder.makePart({
 		name = "AviationBeacon",
 		shape = Enum.PartType.Ball,
-		size = Vector3.new(14, 14, 14),
+		size = Vector3.new(12, 12, 12),
 		cframe = baseCF * CFrame.new(0, 610, 0),
-		color = Color3.fromHex("#ff4a2b"),
-		material = Enum.Material.Neon,
+		color = COLOR_BEACON_GLASS,
+		material = Enum.Material.Glass,
+		transparency = 0.2,
 		canCollide = false,
 		castShadow = false,
 		parent = tower,
@@ -340,39 +339,55 @@ local function buildCyclopeanMooringTower(parent: Instance, name: string, center
 	return tower
 end
 
--- Construye el mar volumétrico de nubes bajo las pasarelas para vértigo y escala atmosférica.
 local function buildCloudOceanUnderneath(parent: Instance, origin: Vector3): Model
 	local clouds = Instance.new("Model")
 	clouds.Name = "VolumetricCloudSea"
 	clouds.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 
-	-- Manto base lejano bajo la niebla
-	local seaFloor = Builder.makePart({
-		name = "CloudHorizonSheet",
-		size = Vector3.new(2048, 24, 2048),
-		cframe = CFrame.new(origin + Vector3.new(0, -175, -160)),
+	local anchorFloor: BasePart? = nil
+	for _, qx in ipairs({ -900, 900 }) do
+		for _, qz in ipairs({ -900, 900 }) do
+			local sheet = Builder.makePart({
+				name = string.format("CloudHorizonSheet_%d_%d", qx, qz),
+				size = Vector3.new(1850, 24, 1850),
+				cframe = CFrame.new(origin + Vector3.new(qx, -175, qz - 80)),
+				color = COLOR_CLOUD_DEEP,
+				material = Enum.Material.SmoothPlastic,
+				transparency = 0.08,
+				canCollide = false,
+				castShadow = false,
+				parent = clouds,
+			})
+			if anchorFloor == nil then
+				anchorFloor = sheet
+			end
+		end
+	end
+
+	local centerMistAnchor = Builder.makePart({
+		name = "CloudMistEmitterPlane",
+		size = Vector3.new(1400, 4, 1400),
+		cframe = CFrame.new(origin + Vector3.new(-40, -145, -110)),
 		color = COLOR_CLOUD_DEEP,
-		material = Enum.Material.SmoothPlastic,
-		transparency = 0.08,
+		transparency = 1,
 		canCollide = false,
 		castShadow = false,
 		parent = clouds,
 	})
 
-	-- Emisor volumétrico suave de bruma cálida flotando bajo las pasarelas
 	local mist = Instance.new("ParticleEmitter")
 	mist.Name = "SunsetCloudDrift"
 	mist.Texture = "rbxasset://textures/particles/smoke_main.dds"
 	mist.Color = ColorSequence.new(COLOR_CLOUD_WARM, COLOR_CLOUD_DEEP)
 	mist.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 48),
-		NumberSequenceKeypoint.new(0.5, 85),
-		NumberSequenceKeypoint.new(1, 64),
+		NumberSequenceKeypoint.new(0, 52),
+		NumberSequenceKeypoint.new(0.5, 88),
+		NumberSequenceKeypoint.new(1, 68),
 	})
 	mist.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.3, 0.52),
-		NumberSequenceKeypoint.new(0.75, 0.58),
+		NumberSequenceKeypoint.new(0.3, 0.58),
+		NumberSequenceKeypoint.new(0.75, 0.64),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	mist.Lifetime = NumberRange.new(14, 20)
@@ -380,16 +395,17 @@ local function buildCloudOceanUnderneath(parent: Instance, origin: Vector3): Mod
 	mist.Speed = NumberRange.new(8, 15)
 	mist.EmissionDirection = Enum.NormalId.Top
 	mist.SpreadAngle = Vector2.new(75, 75)
-	mist.Parent = seaFloor
+	mist.Parent = centerMistAnchor
 
-	-- Bancos esculturales de nubes suaves a distintas profundidades
 	local cloudRings = {
-		{ x = -280, y = -95, z = -120, sx = 460, sy = 55, sz = 360 },
-		{ x = 310, y = -105, z = -180, sx = 520, sy = 62, sz = 410 },
-		{ x = -90, y = -125, z = -540, sx = 760, sy = 75, sz = 520 },
-		{ x = 420, y = -115, z = 140, sx = 490, sy = 58, sz = 390 },
-		{ x = -460, y = -110, z = 160, sx = 510, sy = 60, sz = 430 },
-		{ x = 40, y = -135, z = 360, sx = 680, sy = 68, sz = 380 },
+		{ x = -280, y = -85, z = 190, sx = 520, sy = 58, sz = 420 },
+		{ x = 330, y = -105, z = -180, sx = 560, sy = 62, sz = 440 },
+		{ x = -90, y = -120, z = -540, sx = 780, sy = 75, sz = 520 },
+		{ x = 460, y = -112, z = 180, sx = 520, sy = 58, sz = 410 },
+		{ x = -520, y = -98, z = -260, sx = 610, sy = 66, sz = 480 },
+		{ x = 60, y = -130, z = 390, sx = 720, sy = 68, sz = 410 },
+		{ x = -430, y = -115, z = -590, sx = 580, sy = 64, sz = 430 },
+		{ x = 590, y = -122, z = -470, sx = 640, sy = 70, sz = 460 },
 	}
 
 	for idx, bank in ipairs(cloudRings) do
@@ -400,286 +416,494 @@ local function buildCloudOceanUnderneath(parent: Instance, origin: Vector3): Mod
 			cframe = CFrame.new(origin + Vector3.new(bank.x, bank.y, bank.z)),
 			color = if idx % 2 == 0 then COLOR_CLOUD_WARM else COLOR_CLOUD_DEEP,
 			material = Enum.Material.SmoothPlastic,
-			transparency = 0.22,
+			transparency = 0.24,
 			canCollide = false,
 			castShadow = false,
 			parent = clouds,
 		})
 	end
 
-	clouds.PrimaryPart = seaFloor
+	clouds.PrimaryPart = anchorFloor
 	clouds.Parent = parent
 	return clouds
 end
 
--- Construye un tramo de pasarela metálica remachada con vigas inferiores, barandillas y faroles.
-local function buildSkyWalkSegment(
+-- Construye una isla/plataforma metálica amplia en cualquier cota para exploración libre en 360°.
+local function buildSkyIslandPlatform(
 	parent: Instance,
 	name: string,
-	centerPos: Vector3,
-	width: number,
-	length: number,
-	railLeft: boolean,
-	railRight: boolean,
-	lanternEvery: number
+	centerTopPos: Vector3,
+	sizeX: number,
+	sizeZ: number,
+	lanternCorners: boolean
 ): Model
-	local seg = Instance.new("Model")
-	seg.Name = name
+	local plat = Instance.new("Model")
+	plat.Name = name
 
-	-- Cubierta principal metálica
 	Builder.makePart({
-		name = "SteelDeck",
-		size = Vector3.new(width, 2.2, length),
-		cframe = CFrame.new(centerPos + Vector3.new(0, -1.1, 0)),
+		name = "PlatformDeck",
+		size = Vector3.new(sizeX, 2.6, sizeZ),
+		cframe = CFrame.new(centerTopPos + Vector3.new(0, -1.3, 0)),
 		color = COLOR_DECK_DARK,
 		material = Enum.Material.Metal,
-		parent = seg,
+		parent = plat,
 	})
 
-	-- Banda central de plancha estriada (DiamondPlate) para lectura táctil del piso
 	Builder.makePart({
-		name = "CenterTreadPlate",
-		size = Vector3.new(math.max(6, width * 0.56), 0.16, length - 1),
-		cframe = CFrame.new(centerPos + Vector3.new(0, 0.06, 0)),
+		name = "PlatformTreadCenter",
+		size = Vector3.new(sizeX - 10, 0.14, sizeZ - 10),
+		cframe = CFrame.new(centerTopPos + Vector3.new(0, 0.05, 0)),
 		color = COLOR_DECK_PLATE,
 		material = Enum.Material.DiamondPlate,
-		parent = seg,
+		parent = plat,
 	})
 
-	-- Vigas transversales y puntales inferiores que se hunden hacia las nubes
-	local strutSpacing = 44
-	local strutCount = math.max(2, math.floor(length / strutSpacing))
-	for i = 0, strutCount do
-		local alpha = i / strutCount
-		local z = (alpha - 0.5) * (length - 6)
-		Builder.makePart({
-			name = "UnderGirder_" .. tostring(i),
-			size = Vector3.new(width + 3.5, 3.2, 2.6),
-			cframe = CFrame.new(centerPos + Vector3.new(0, -3.6, z)),
-			color = COLOR_GIRDER,
-			material = Enum.Material.Metal,
-			parent = seg,
-		})
+	-- Marco estructural inferior y pilotes profundos hacia las nubes
+	Builder.makePart({
+		name = "UnderStructureFrame",
+		size = Vector3.new(sizeX - 6, 4.2, sizeZ - 6),
+		cframe = CFrame.new(centerTopPos + Vector3.new(0, -4.5, 0)),
+		color = COLOR_GIRDER,
+		material = Enum.Material.Metal,
+		parent = plat,
+	})
 
-		if i % 2 == 0 then
+	local px = sizeX * 0.36
+	local pz = sizeZ * 0.36
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
 			Builder.makePart({
-				name = "DeepPylon_" .. tostring(i),
-				size = Vector3.new(3.4, 155, 3.4),
-				cframe = CFrame.new(centerPos + Vector3.new(0, -82, z)),
+				name = "DeepCloudPylon",
+				size = Vector3.new(4.8, 175, 4.8),
+				cframe = CFrame.new(centerTopPos + Vector3.new(sx * px, -92, sz * pz)),
 				color = COLOR_GIRDER,
 				material = Enum.Material.Metal,
 				canCollide = false,
-				parent = seg,
+				parent = plat,
 			})
+
+			if lanternCorners then
+				Builder.buildWarmLanternPost(
+					plat,
+					CFrame.new(centerTopPos + Vector3.new(sx * (sizeX * 0.5 - 3.5), 0, sz * (sizeZ * 0.5 - 3.5)))
+						* CFrame.Angles(0, math.rad(if sx < 0 then -45 else 45), 0),
+					COLOR_GIRDER,
+					COLOR_AMBER_GLASS
+				)
+			end
 		end
 	end
 
-	local halfW = width * 0.5 - 0.6
-	local halfL = length * 0.5
-
-	if railLeft then
-		Builder.buildRailingRun(
-			seg,
-			centerPos + Vector3.new(-halfW, 0, halfL),
-			centerPos + Vector3.new(-halfW, 0, -halfL),
-			COLOR_RAIL_CORAL,
-			12
-		)
-	end
-
-	if railRight then
-		Builder.buildRailingRun(
-			seg,
-			centerPos + Vector3.new(halfW, 0, halfL),
-			centerPos + Vector3.new(halfW, 0, -halfL),
-			COLOR_RAIL_CORAL,
-			12
-		)
-	end
-
-	if lanternEvery > 0 then
-		local z = halfL - 14
-		while z >= -halfL + 14 do
-			Builder.buildWarmLanternPost(
-				seg,
-				CFrame.new(centerPos + Vector3.new(-halfW + 1.1, 0, z)) * CFrame.Angles(0, math.rad(-90), 0),
-				COLOR_GIRDER,
-				COLOR_AMBER_GLOW
-			)
-			Builder.buildWarmLanternPost(
-				seg,
-				CFrame.new(centerPos + Vector3.new(halfW - 1.1, 0, z)) * CFrame.Angles(0, math.rad(90), 0),
-				COLOR_GIRDER,
-				COLOR_AMBER_GLOW
-			)
-			z -= lanternEvery
-		end
-	end
-
-	seg.Parent = parent
-	return seg
+	plat.Parent = parent
+	return plat
 end
 
--- Construye una rampa suave accesible a pie y en Aeromoto.
-local function buildSmoothRamp(
+-- Construye un puente o rampa aérea orientada libremente en 3D entre dos plataformas cualesquiera.
+local function buildOrientedSkyBridge(
 	parent: Instance,
+	name: string,
 	startTopPos: Vector3,
 	endTopPos: Vector3,
-	width: number
+	width: number,
+	lanternCount: number
 ): Model
-	local rampModel = Instance.new("Model")
-	rampModel.Name = "SkyWalkRamp"
+	local bridge = Instance.new("Model")
+	bridge.Name = name
 
 	local delta = endTopPos - startTopPos
 	local len = delta.Magnitude
 	local mid = (startTopPos + endTopPos) * 0.5
 	local cf = CFrame.lookAt(mid, endTopPos)
+	local rightVec = cf.RightVector
 
 	Builder.makePart({
-		name = "RampDeck",
-		size = Vector3.new(width, 1.8, len + 0.6),
-		cframe = cf * CFrame.new(0, -0.9, 0),
+		name = "BridgeDeck",
+		size = Vector3.new(width, 2.2, len + 2.0),
+		cframe = cf * CFrame.new(0, -1.1, 0),
 		color = COLOR_DECK_DARK,
 		material = Enum.Material.Metal,
-		parent = rampModel,
+		parent = bridge,
 	})
 
 	Builder.makePart({
-		name = "RampTread",
-		size = Vector3.new(width * 0.58, 0.14, len + 0.4),
+		name = "BridgeTread",
+		size = Vector3.new(math.max(10, width * 0.62), 0.14, len + 1.2),
 		cframe = cf * CFrame.new(0, 0.05, 0),
 		color = COLOR_DECK_PLATE,
 		material = Enum.Material.DiamondPlate,
-		parent = rampModel,
+		parent = bridge,
 	})
 
-	local halfW = width * 0.5 - 0.6
-	Builder.buildRailingRun(
-		rampModel,
-		startTopPos + Vector3.new(-halfW, 0, 0),
-		endTopPos + Vector3.new(-halfW, 0, 0),
-		COLOR_RAIL_CORAL,
-		10
-	)
-	Builder.buildRailingRun(
-		rampModel,
-		startTopPos + Vector3.new(halfW, 0, 0),
-		endTopPos + Vector3.new(halfW, 0, 0),
-		COLOR_RAIL_CORAL,
-		10
-	)
+	local strutCount = math.max(2, math.floor(len / 48))
+	for i = 1, strutCount - 1 do
+		local alpha = i / strutCount
+		local p = startTopPos:Lerp(endTopPos, alpha)
+		Builder.makePart({
+			name = "BridgeUnderGirder_" .. tostring(i),
+			size = Vector3.new(width + 2.5, 3.0, 2.6),
+			cframe = CFrame.lookAt(p, endTopPos) * CFrame.new(0, -3.4, 0),
+			color = COLOR_GIRDER,
+			material = Enum.Material.Metal,
+			parent = bridge,
+		})
+		if i % 2 == 1 then
+			Builder.makePart({
+				name = "BridgeDeepPylon_" .. tostring(i),
+				size = Vector3.new(3.6, 165, 3.6),
+				cframe = CFrame.new(p + Vector3.new(0, -86, 0)),
+				color = COLOR_GIRDER,
+				material = Enum.Material.Metal,
+				canCollide = false,
+				parent = bridge,
+			})
+		end
+	end
 
-	rampModel.Parent = parent
-	return rampModel
+	local halfW = width * 0.5 - 0.7
+	Builder.buildRailingRun(bridge, startTopPos - rightVec * halfW, endTopPos - rightVec * halfW, COLOR_RAIL_CORAL, 14)
+	Builder.buildRailingRun(bridge, startTopPos + rightVec * halfW, endTopPos + rightVec * halfW, COLOR_RAIL_CORAL, 14)
+
+	if lanternCount > 0 then
+		for i = 1, lanternCount do
+			local alpha = i / (lanternCount + 1)
+			local p = startTopPos:Lerp(endTopPos, alpha)
+			Builder.buildWarmLanternPost(
+				bridge,
+				CFrame.new(p - rightVec * (halfW - 1.1)),
+				COLOR_GIRDER,
+				COLOR_AMBER_GLASS
+			)
+			Builder.buildWarmLanternPost(
+				bridge,
+				CFrame.new(p + rightVec * (halfW - 1.1)),
+				COLOR_GIRDER,
+				COLOR_AMBER_GLASS
+			)
+		end
+	end
+
+	bridge.Parent = parent
+	return bridge
 end
 
--- Construye cajas de carga, grúa pequeña y banderines de viento para escala humana en el puerto.
-local function buildHumanHarborProps(parent: Instance, plazaOrigin: Vector3): ()
-	local props = Instance.new("Folder")
-	props.Name = "HumanScaleHarborProps"
+local function buildPennantMast(parent: Instance, basePos: Vector3, yawDeg: number): ()
+	local cf = CFrame.new(basePos) * CFrame.Angles(0, math.rad(yawDeg), 0)
+	local mast = Builder.makePart({
+		name = "PennantMast",
+		size = Vector3.new(0.28, 12.5, 0.28),
+		cframe = cf * CFrame.new(0, 6.25, 0),
+		color = COLOR_DECK_PLATE,
+		material = Enum.Material.Metal,
+		parent = parent,
+	})
+	local tip = Builder.makePart({
+		name = "PennantTail",
+		size = Vector3.new(0.2, 0.2, 0.2),
+		cframe = cf * CFrame.new(5.8, 11.1, -1.4),
+		color = COLOR_RAIL_CORAL,
+		transparency = 1,
+		canCollide = false,
+		castShadow = false,
+		parent = parent,
+	})
+	local a0 = Instance.new("Attachment")
+	a0.Position = Vector3.new(0, 5.6, 0)
+	a0.Parent = mast
+	local a1 = Instance.new("Attachment")
+	a1.Parent = tip
 
-	-- Caseta del Capitán de Puerto con ventanas ámbar cálidas junto al punto de llegada
+	local beam = Instance.new("Beam")
+	beam.Attachment0 = a0
+	beam.Attachment1 = a1
+	beam.Color = ColorSequence.new(COLOR_RAIL_CORAL, COLOR_SUPER_CREAM)
+	beam.Width0 = 1.6
+	beam.Width1 = 0.25
+	beam.CurveSize0 = 1.8
+	beam.CurveSize1 = -1.2
+	beam.FaceCamera = false
+	beam.LightInfluence = 0.75
+	beam.Segments = 14
+	beam.Parent = mast
+end
+
+-- Construye viñetas narrativas a escala humana repartidas por las 6 islas del archipiélago aéreo.
+local function buildArchipelagoLandmarksAndProps(parent: Instance, origin: Vector3): ()
+	local props = Instance.new("Folder")
+	props.Name = "ArchipelagoVignettes"
+
+	-- A. ROTONDA CENTRAL DE AMARRE (0, 0, 20): Caseta del capitán, cajas y bancos de espera
 	Builder.buildHarborCabin(
 		props,
-		CFrame.new(plazaOrigin + Vector3.new(-25, 0, 78)) * CFrame.Angles(0, math.rad(28), 0),
+		CFrame.new(origin + Vector3.new(-44, 0, 56)) * CFrame.Angles(0, math.rad(34), 0),
 		Color3.fromHex("#373f4d"),
 		COLOR_RAIL_CORAL,
-		COLOR_AMBER_GLOW
+		COLOR_AMBER_GLASS
 	)
-
-	-- Cajas de carga portuaria a escala humana (2.5 - 4.2 studs)
-	local crateSpecs = {
-		{ pos = Vector3.new(-14, 1.6, 68), size = Vector3.new(3.4, 3.2, 3.4), yaw = 12, col = "#875c3b" },
-		{ pos = Vector3.new(-10.2, 1.3, 69.2), size = Vector3.new(2.6, 2.6, 2.6), yaw = -18, col = "#6e4b31" },
-		{ pos = Vector3.new(-13.4, 4.3, 68.3), size = Vector3.new(2.3, 2.2, 2.4), yaw = 6, col = "#9c6d47" },
-		{ pos = Vector3.new(24, 1.8, 72), size = Vector3.new(4.2, 3.6, 3.2), yaw = -22, col = "#3b4c5e" },
-		{ pos = Vector3.new(27.5, 1.4, 74.8), size = Vector3.new(2.8, 2.8, 2.8), yaw = 15, col = "#7a5337" },
+	local hubCrates = {
+		{ p = Vector3.new(-30, 1.6, 52), s = Vector3.new(3.4, 3.2, 3.4), y = 14, c = "#875c3b" },
+		{ p = Vector3.new(-26.4, 1.3, 53.2), s = Vector3.new(2.6, 2.6, 2.6), y = -18, c = "#6e4b31" },
+		{ p = Vector3.new(46, 1.8, 48), s = Vector3.new(4.2, 3.6, 3.2), y = -22, c = "#3b4c5e" },
+		{ p = Vector3.new(49.5, 1.4, 51), s = Vector3.new(2.8, 2.8, 2.8), y = 15, c = "#7a5337" },
 	}
-	for i, c in ipairs(crateSpecs) do
+	for i, c in ipairs(hubCrates) do
 		Builder.makePart({
-			name = "CargoCrate_" .. tostring(i),
-			size = c.size,
-			cframe = CFrame.new(plazaOrigin + c.pos) * CFrame.Angles(0, math.rad(c.yaw), 0),
-			color = Color3.fromHex(c.col),
+			name = "RotondaCrate_" .. tostring(i),
+			size = c.s,
+			cframe = CFrame.new(origin + c.p) * CFrame.Angles(0, math.rad(c.y), 0),
+			color = Color3.fromHex(c.c),
 			material = Enum.Material.WoodPlanks,
 			parent = props,
 		})
 	end
+	buildPennantMast(props, origin + Vector3.new(56, 0, -34), 12)
+	buildPennantMast(props, origin + Vector3.new(-56, 0, -34), -18)
 
-	-- Pequeña grúa de muelle (24 studs) en el espolón oriental para contrastar con las torres de 1,450 studs
-	local craneBase = plazaOrigin + Vector3.new(82, 6, -120)
+	Builder.registerLandmarkZone(
+		props,
+		"W1_RotondaCentral",
+		"Rotonda Central de Amarre",
+		"Cuatro rutas parten sobre la bruma; ningún reloj apura la salida.",
+		origin + Vector3.new(0, 3, 20),
+		42
+	)
+
+	-- B. MUELLE DE CARGA ESTE (220, 6, 10) & DIQUE SECO DE BARLOVENTO (340, 12, -185)
+	-- Pórtico grúa industrial (44 studs) y contenedores en el Muelle Este
+	local gantryCenter = origin + Vector3.new(226, 6, 12)
+	for _, gz in ipairs({ -16, 16 }) do
+		Builder.makePart({
+			name = "EastGantryLeg",
+			size = Vector3.new(3.2, 34, 3.2),
+			cframe = CFrame.new(gantryCenter + Vector3.new(0, 17, gz)),
+			color = COLOR_RAIL_CORAL,
+			material = Enum.Material.Metal,
+			parent = props,
+		})
+	end
 	Builder.makePart({
-		name = "SmallDockCranePedestal",
-		size = Vector3.new(5.5, 3.2, 5.5),
-		cframe = CFrame.new(craneBase + Vector3.new(0, 1.6, 0)),
+		name = "EastGantryBeam",
+		size = Vector3.new(4.2, 3.6, 40),
+		cframe = CFrame.new(gantryCenter + Vector3.new(0, 34.5, 0)),
 		color = COLOR_GIRDER,
 		material = Enum.Material.Metal,
 		parent = props,
 	})
 	Builder.makePart({
-		name = "SmallDockCraneMast",
-		size = Vector3.new(2.2, 20, 2.2),
-		cframe = CFrame.new(craneBase + Vector3.new(0, 12.5, 0)),
-		color = COLOR_RAIL_CORAL,
-		material = Enum.Material.Metal,
+		name = "CargoContainer_A",
+		size = Vector3.new(10, 9.5, 22),
+		cframe = CFrame.new(gantryCenter + Vector3.new(-14, 4.75, -4)) * CFrame.Angles(0, math.rad(8), 0),
+		color = Color3.fromHex("#3b5266"),
+		material = Enum.Material.CorrodedMetal,
 		parent = props,
 	})
 	Builder.makePart({
-		name = "SmallDockCraneJib",
-		size = Vector3.new(1.6, 1.6, 22),
-		cframe = CFrame.new(craneBase + Vector3.new(0, 23, -6)) * CFrame.Angles(math.rad(16), math.rad(25), 0),
-		color = COLOR_RAIL_CORAL,
+		name = "CargoContainer_B",
+		size = Vector3.new(10, 9.5, 22),
+		cframe = CFrame.new(gantryCenter + Vector3.new(15, 4.75, 6)) * CFrame.Angles(0, math.rad(-12), 0),
+		color = Color3.fromHex("#8c4a38"),
 		material = Enum.Material.Metal,
 		parent = props,
 	})
 
-	-- Mástiles con banderines ondeando (Beams curvos coral/crema)
-	local pennantPositions = {
-		plazaOrigin + Vector3.new(17, 0, 48),
-		plazaOrigin + Vector3.new(-17, 0, -40),
-		plazaOrigin + Vector3.new(17, 6, -180),
-		plazaOrigin + Vector3.new(-15, 16, -320),
-	}
-	for idx, pPos in ipairs(pennantPositions) do
-		local mast = Builder.makePart({
-			name = "PennantMast_" .. tostring(idx),
-			size = Vector3.new(0.28, 12, 0.28),
-			cframe = CFrame.new(pPos + Vector3.new(0, 6, 0)),
-			color = COLOR_DECK_PLATE,
+	-- Brazos de amarre en voladizo en el Dique Seco de Barlovento (340, 12, -185)
+	local drydockCenter = origin + Vector3.new(340, 12, -185)
+	for _, dz in ipairs({ -24, 24 }) do
+		Builder.makePart({
+			name = "DrydockMooringArm",
+			size = Vector3.new(46, 3.2, 4.0),
+			cframe = CFrame.new(drydockCenter + Vector3.new(48, 8, dz)) * CFrame.Angles(0, 0, math.rad(10)),
+			color = COLOR_RAIL_CORAL,
 			material = Enum.Material.Metal,
 			parent = props,
 		})
-		local tip = Builder.makePart({
-			name = "PennantTailAnchor_" .. tostring(idx),
-			size = Vector3.new(0.2, 0.2, 0.2),
-			cframe = CFrame.new(pPos + Vector3.new(5.8, 10.7, -1.6)),
-			color = COLOR_RAIL_CORAL,
-			transparency = 1,
-			canCollide = false,
-			castShadow = false,
+	end
+	Builder.buildHarborCabin(
+		props,
+		CFrame.new(drydockCenter + Vector3.new(-28, 0, 26)) * CFrame.Angles(0, math.rad(-55), 0),
+		Color3.fromHex("#3d4552"),
+		Color3.fromHex("#b84b35"),
+		COLOR_AMBER_GLASS
+	)
+	Builder.registerLandmarkZone(
+		props,
+		"W1_DiqueBarlovento",
+		"Dique Seco de Barlovento",
+		"Grúas dormidas frente al paso lento de los cascos de hierro.",
+		drydockCenter + Vector3.new(0, 3, 0),
+		54
+	)
+
+	-- C. MIRADOR DE LOS TRASATLÁNTICOS (45, 14, -335): Binoculares de latón y bancos frente al coloso norte
+	local northVista = origin + Vector3.new(45, 14, -335)
+	for _, bx in ipairs({ -18, 0, 18 }) do
+		-- Pequeños bancos de madera y metal mirando hacia la flota (-Z)
+		Builder.makePart({
+			name = "VistaBenchSeat",
+			size = Vector3.new(7.5, 0.4, 2.2),
+			cframe = CFrame.new(northVista + Vector3.new(bx, 1.8, -18)),
+			color = Color3.fromHex("#6e4c36"),
+			material = Enum.Material.Wood,
 			parent = props,
 		})
-
-		local a0 = Instance.new("Attachment")
-		a0.Position = Vector3.new(0, 5.4, 0)
-		a0.Parent = mast
-
-		local a1 = Instance.new("Attachment")
-		a1.Parent = tip
-
-		local beam = Instance.new("Beam")
-		beam.Attachment0 = a0
-		beam.Attachment1 = a1
-		beam.Color = ColorSequence.new(COLOR_RAIL_CORAL, COLOR_SUPER_CREAM)
-		beam.Width0 = 1.65
-		beam.Width1 = 0.25
-		beam.CurveSize0 = 1.8
-		beam.CurveSize1 = -1.2
-		beam.FaceCamera = false
-		beam.LightInfluence = 0.7
-		beam.Segments = 16
-		beam.Parent = mast
+		Builder.makePart({
+			name = "VistaBinocularStand",
+			shape = Enum.PartType.Cylinder,
+			size = Vector3.new(4.2, 0.35, 0.35),
+			cframe = CFrame.new(northVista + Vector3.new(bx, 2.1, -34)) * CFrame.Angles(0, 0, math.rad(90)),
+			color = Color3.fromHex("#c79b52"),
+			material = Enum.Material.Metal,
+			parent = props,
+		})
+		Builder.makePart({
+			name = "VistaBinocularHead",
+			size = Vector3.new(0.9, 0.45, 1.3),
+			cframe = CFrame.new(northVista + Vector3.new(bx, 4.3, -34.2)) * CFrame.Angles(math.rad(8), 0, 0),
+			color = Color3.fromHex("#d4a85c"),
+			material = Enum.Material.Metal,
+			parent = props,
+		})
 	end
+	buildPennantMast(props, northVista + Vector3.new(-38, 0, -32), 0)
+	buildPennantMast(props, northVista + Vector3.new(38, 0, -32), 0)
+
+	Builder.registerLandmarkZone(
+		props,
+		"W1_MiradorTrasatlanticos",
+		"Mirador de los Trasatlánticos",
+		"Los gigantes cruzan sin prisa sobre un mar que nadie puede anclar.",
+		northVista + Vector3.new(0, 3, 0),
+		52
+	)
+
+	-- D. PASARELAS BAJAS DE NIEBLA (-195, -14, 175): Sirenas acústicas de niebla y molinos de viento
+	local lowMistCenter = origin + Vector3.new(-195, -14, 175)
+	for idx, wx in ipairs({ -28, 24 }) do
+		local mastBase = lowMistCenter + Vector3.new(wx, 0, 26)
+		Builder.makePart({
+			name = "FogTurbineMast_" .. tostring(idx),
+			size = Vector3.new(1.4, 28, 1.4),
+			cframe = CFrame.new(mastBase + Vector3.new(0, 14, 0)),
+			color = COLOR_GIRDER,
+			material = Enum.Material.Metal,
+			parent = props,
+		})
+		for b = 0, 2 do
+			local ang = math.rad(b * 120 + idx * 25)
+			Builder.makePart({
+				name = "FogTurbineBlade",
+				size = Vector3.new(1.1, 13, 0.25),
+				cframe = CFrame.new(mastBase + Vector3.new(0, 27, 1.1))
+					* CFrame.Angles(0, 0, ang)
+					* CFrame.new(0, 6.5, 0),
+				color = COLOR_SUPER_CREAM,
+				material = Enum.Material.SmoothPlastic,
+				canCollide = false,
+				parent = props,
+			})
+		end
+	end
+	-- Trompetas de niebla orientadas al abismo sur
+	for _, fx in ipairs({ -8, 8 }) do
+		Builder.makePart({
+			name = "BrassFoghornCone",
+			shape = Enum.PartType.Cylinder,
+			size = Vector3.new(9.5, 3.6, 3.6),
+			cframe = CFrame.new(lowMistCenter + Vector3.new(fx, 4.5, 42)) * CFrame.Angles(math.rad(-10), math.rad(90), 0),
+			color = Color3.fromHex("#b88946"),
+			material = Enum.Material.Metal,
+			parent = props,
+		})
+	end
+	Builder.registerLandmarkZone(
+		props,
+		"W1_PasarelasNiebla",
+		"Pasarelas Bajas de Niebla",
+		"Aquí abajo las nubes rozan el acero como espuma tibia.",
+		lowMistCenter + Vector3.new(0, 3, 0),
+		54
+	)
+
+	-- E. ISLA DE SUMINISTROS OESTE (-235, 12, -75)
+	local westDepot = origin + Vector3.new(-235, 12, -75)
+	Builder.buildHarborCabin(
+		props,
+		CFrame.new(westDepot + Vector3.new(-26, 0, -18)) * CFrame.Angles(0, math.rad(65), 0),
+		Color3.fromHex("#404854"),
+		COLOR_RAIL_CORAL,
+		COLOR_AMBER_GLASS
+	)
+	for b = 1, 5 do
+		Builder.makePart({
+			name = "SupplyBarrel_" .. tostring(b),
+			shape = Enum.PartType.Cylinder,
+			size = Vector3.new(3.4, 2.3, 2.3),
+			cframe = CFrame.new(westDepot + Vector3.new(-10 + (b % 3) * 2.8, 1.7, -22 + math.floor(b / 3) * 2.9))
+				* CFrame.Angles(0, 0, math.rad(90)),
+			color = if b % 2 == 0 then COLOR_RAIL_CORAL else Color3.fromHex("#4c5c6e"),
+			material = Enum.Material.Metal,
+			parent = props,
+		})
+	end
+	Builder.registerLandmarkZone(
+		props,
+		"W1_IslaSuministros",
+		"Isla de Suministros Oeste",
+		"Cajas marcadas con puertos lejanos esperan el próximo viento.",
+		westDepot + Vector3.new(0, 3, 0),
+		52
+	)
+
+	-- F. TERRAZA DEL FARO DE SOTAVENTO (-385, 24, -310): Torre de faro cálido de vidrio ámbar (38 studs)
+	local lighthouseBase = origin + Vector3.new(-412, 24, -328)
+	Builder.makePart({
+		name = "HarborLighthouseTower",
+		shape = Enum.PartType.Cylinder,
+		size = Vector3.new(28, 11.5, 11.5),
+		cframe = CFrame.new(lighthouseBase + Vector3.new(0, 14, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		color = COLOR_SUPER_CREAM,
+		material = Enum.Material.Concrete,
+		parent = props,
+	})
+	Builder.makePart({
+		name = "LighthouseRedBand",
+		shape = Enum.PartType.Cylinder,
+		size = Vector3.new(6.5, 11.8, 11.8),
+		cframe = CFrame.new(lighthouseBase + Vector3.new(0, 19, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		color = COLOR_RAIL_CORAL,
+		material = Enum.Material.Metal,
+		parent = props,
+	})
+	local lanternRoom = Builder.makePart({
+		name = "LighthouseGlassLantern",
+		shape = Enum.PartType.Cylinder,
+		size = Vector3.new(6.5, 8.6, 8.6),
+		cframe = CFrame.new(lighthouseBase + Vector3.new(0, 31.2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		color = COLOR_AMBER_GLASS,
+		material = Enum.Material.Glass,
+		transparency = 0.22,
+		canCollide = false,
+		castShadow = false,
+		parent = props,
+	})
+	Builder.addPointLight(lanternRoom, COLOR_AMBER_GLASS, 1.15, 36, true)
+	Builder.makePart({
+		name = "LighthouseDomeCap",
+		shape = Enum.PartType.Ball,
+		size = Vector3.new(9.6, 5.5, 9.6),
+		cframe = CFrame.new(lighthouseBase + Vector3.new(0, 35.2, 0)),
+		color = COLOR_DECK_DARK,
+		material = Enum.Material.Metal,
+		parent = props,
+	})
+
+	Builder.registerLandmarkZone(
+		props,
+		"W1_FaroSotavento",
+		"Terraza del Faro de Sotavento",
+		"En el borde más tranquilo del puerto, una mesa mira hacia las nubes.",
+		origin + Vector3.new(-385, 27, -310),
+		48
+	)
 
 	props.Parent = parent
 end
@@ -695,122 +919,109 @@ function World01_CloudPort.build(worldConfig: Types.WorldConfig, worldsContainer
 
 	local origin = worldConfig.sectorOrigin -- (0, 300, 0)
 
-	-- 1. Océano de nubes volumétrico debajo de las pasarelas
+	-- 1. Océano de nubes volumétrico amplio (3,700 x 3,700 studs) bajo todo el archipiélago
 	buildCloudOceanUnderneath(root, origin)
 
-	-- 2. Red de pasarelas metálicas elevadas semi-abiertas
+	-- 2. Archipiélago aéreo no lineal de 7 plataformas amplias + 8 puentes interconectados en bucle
 	local walkways = Instance.new("Folder")
-	walkways.Name = "ElevatedSkyWalks"
+	walkways.Name = "ArchipelagoSkyWalks"
 
-	-- Plaza Sur de Llegada (Z = +45 a +135, Y = +0)
-	buildSkyWalkSegment(walkways, "ArrivalSouthPlaza", origin + Vector3.new(0, 0, 90), 76, 92, true, true, 38)
-	-- Cierre de barandilla sur
-	Builder.buildRailingRun(
-		walkways,
-		origin + Vector3.new(-37.4, 0, 135.4),
-		origin + Vector3.new(37.4, 0, 135.4),
-		COLOR_RAIL_CORAL,
-		12
-	)
+	local rotondaCenter = origin + Vector3.new(0, 0, 20)
+	local eastCargoCenter = origin + Vector3.new(220, 6, 10)
+	local drydockCenter = origin + Vector3.new(340, 12, -185)
+	local northPromenadeCenter = origin + Vector3.new(20, 8, -165)
+	local linerVistaCenter = origin + Vector3.new(45, 14, -335)
+	local lowMistCenter = origin + Vector3.new(-195, -14, 175)
+	local westDepotCenter = origin + Vector3.new(-235, 12, -75)
+	local lighthouseTerraceCenter = origin + Vector3.new(-385, 24, -310)
 
-	-- Pasarela Central Tramo 1 (Z = +44 a -76, Y = 0)
-	buildSkyWalkSegment(walkways, "MainCauseway_South", origin + Vector3.new(0, 0, -16), 28, 120, true, true, 48)
+	buildSkyIslandPlatform(walkways, "Isle01_RotondaCentral", rotondaCenter, 140, 140, true)
+	buildSkyIslandPlatform(walkways, "Isle02_MuelleCargaEste", eastCargoCenter, 110, 96, true)
+	buildSkyIslandPlatform(walkways, "Isle03_DiqueBarlovento", drydockCenter, 120, 110, true)
+	buildSkyIslandPlatform(walkways, "Isle04_PaseoDeLasNubes", northPromenadeCenter, 92, 92, true)
+	buildSkyIslandPlatform(walkways, "Isle05_MiradorTrasatlanticos", linerVistaCenter, 112, 100, true)
+	buildSkyIslandPlatform(walkways, "Isle06_PasarelasBajasNiebla", lowMistCenter, 114, 104, true)
+	buildSkyIslandPlatform(walkways, "Isle07_IslaSuministrosOeste", westDepotCenter, 114, 108, true)
+	buildSkyIslandPlatform(walkways, "Isle08_TerrazaFaroSotavento", lighthouseTerraceCenter, 98, 98, true)
 
-	-- Rampa Ascendente 1 (Z = -76 a -112, Y sube de 0 a +6)
-	buildSmoothRamp(walkways, origin + Vector3.new(0, 0, -76), origin + Vector3.new(0, 6, -112), 26)
+	-- Barandillas en bordes exteriores escénicos (dejando francos los accesos de puentes)
+	Builder.buildRailingRun(walkways, linerVistaCenter + Vector3.new(-54, 0, -49), linerVistaCenter + Vector3.new(54, 0, -49), COLOR_RAIL_CORAL, 12)
+	Builder.buildRailingRun(walkways, lighthouseTerraceCenter + Vector3.new(-47, 0, -48), lighthouseTerraceCenter + Vector3.new(47, 0, -48), COLOR_RAIL_CORAL, 12)
+	Builder.buildRailingRun(walkways, lighthouseTerraceCenter + Vector3.new(-48, 0, -47), lighthouseTerraceCenter + Vector3.new(-48, 0, 47), COLOR_RAIL_CORAL, 12)
+	Builder.buildRailingRun(walkways, lowMistCenter + Vector3.new(-55, 0, 51), lowMistCenter + Vector3.new(55, 0, 51), COLOR_RAIL_CORAL, 12)
+	Builder.buildRailingRun(walkways, drydockCenter + Vector3.new(59, 0, -53), drydockCenter + Vector3.new(59, 0, 53), COLOR_RAIL_CORAL, 12)
 
-	-- Cruce Central de Muelles (Z = -112 a -172, Y = +6) + Espolones Este y Oeste
-	buildSkyWalkSegment(walkways, "CentralDockCross", origin + Vector3.new(0, 6, -142), 48, 60, false, false, 36)
-
-	-- Espolón Este (con vista privilegiada al Transatlántico Principal)
-	local eastPier = buildSkyWalkSegment(walkways, "EastCargoSpur", origin + Vector3.new(59, 6, -142), 70, 26, true, true, 0)
-	Builder.buildRailingRun(
-		eastPier,
-		origin + Vector3.new(93.4, 6, -129.6),
-		origin + Vector3.new(93.4, 6, -154.4),
-		COLOR_RAIL_CORAL,
-		10
-	)
-
-	-- Espolón Oeste (mirador lateral sobre la flota lejana)
-	local westPier = buildSkyWalkSegment(walkways, "WestLookoutSpur", origin + Vector3.new(-59, 6, -142), 70, 26, true, true, 0)
-	Builder.buildRailingRun(
-		westPier,
-		origin + Vector3.new(-93.4, 6, -129.6),
-		origin + Vector3.new(-93.4, 6, -154.4),
-		COLOR_RAIL_CORAL,
-		10
-	)
-
-	-- Pasarela Central Tramo 2 (Z = -172 a -272, Y = +6)
-	buildSkyWalkSegment(walkways, "MainCauseway_North", origin + Vector3.new(0, 6, -222), 24, 100, true, true, 46)
-
-	-- Rampa Ascendente 2 hacia el Mirador Norte (Z = -272 a -314, Y sube de +6 a +16)
-	buildSmoothRamp(walkways, origin + Vector3.new(0, 6, -272), origin + Vector3.new(0, 16, -314), 22)
-
-	-- Mirador Norte del Horizonte (Z = -314 a -364, Y = +16) donde reposa el Frasco de Especias
-	buildSkyWalkSegment(walkways, "NorthObservationDeck", origin + Vector3.new(0, 16, -339), 38, 50, true, true, 32)
-	Builder.buildRailingRun(
-		walkways,
-		origin + Vector3.new(-18.4, 16, -363.4),
-		origin + Vector3.new(18.4, 16, -363.4),
-		COLOR_RAIL_CORAL,
-		9
-	)
+	-- Puentes anchos (28 - 34 studs) aptos para pilotar la Aeromoto con fluidez y enlazar rutas en bucle
+	-- 1) Rotonda -> Muelle Este
+	buildOrientedSkyBridge(walkways, "Bridge_Rotonda_To_EastCargo", origin + Vector3.new(68, 0, 16), origin + Vector3.new(166, 6, 12), 32, 2)
+	-- 2) Muelle Este -> Dique Seco Noreste
+	buildOrientedSkyBridge(walkways, "Bridge_EastCargo_To_Drydock", origin + Vector3.new(248, 6, -36), origin + Vector3.new(312, 12, -132), 30, 2)
+	-- 3) Bucle Noreste: Dique Seco -> Mirador de los Trasatlánticos
+	buildOrientedSkyBridge(walkways, "Bridge_Drydock_To_NorthVista", origin + Vector3.new(282, 12, -214), origin + Vector3.new(99, 14, -316), 28, 3)
+	-- 4) Rotonda -> Paseo de las Nubes (Norte)
+	buildOrientedSkyBridge(walkways, "Bridge_Rotonda_To_Promenade", origin + Vector3.new(10, 0, -48), origin + Vector3.new(16, 8, -120), 34, 2)
+	-- 5) Paseo de las Nubes -> Mirador de los Trasatlánticos
+	buildOrientedSkyBridge(walkways, "Bridge_Promenade_To_NorthVista", origin + Vector3.new(26, 8, -209), origin + Vector3.new(38, 14, -286), 32, 2)
+	-- 6) Rotonda -> Pasarelas Bajas de Niebla (Suroeste)
+	buildOrientedSkyBridge(walkways, "Bridge_Rotonda_To_LowMist", origin + Vector3.new(-48, 0, 88), origin + Vector3.new(-146, -14, 146), 30, 2)
+	-- 7) Bucle Suroeste: Pasarelas Bajas de Niebla -> Isla de Suministros Oeste
+	buildOrientedSkyBridge(walkways, "Bridge_LowMist_To_WestDepot", origin + Vector3.new(-208, -14, 124), origin + Vector3.new(-228, 12, -22), 28, 3)
+	-- 8) Rotonda -> Isla de Suministros Oeste (ruta directa oeste)
+	buildOrientedSkyBridge(walkways, "Bridge_Rotonda_To_WestDepot", origin + Vector3.new(-68, 0, -4), origin + Vector3.new(-180, 12, -56), 32, 2)
+	-- 9) Enlace transversal Norte-Oeste: Paseo de las Nubes -> Isla de Suministros Oeste
+	buildOrientedSkyBridge(walkways, "Bridge_Promenade_To_WestDepot", origin + Vector3.new(-24, 8, -152), origin + Vector3.new(-180, 12, -92), 28, 2)
+	-- 10) Puente ascendente final hacia el Noroeste: Isla de Suministros -> Terraza del Faro de Sotavento
+	buildOrientedSkyBridge(walkways, "Bridge_WestDepot_To_Lighthouse", origin + Vector3.new(-268, 12, -128), origin + Vector3.new(-354, 24, -262), 30, 3)
 
 	walkways.Parent = root
 
-	-- 3. Referencias a escala humana (caseta ámbar, cajas, grúa de muelle, banderines)
-	buildHumanHarborProps(root, origin)
+	-- 3. Viñetas a escala humana y zonas con susurros poéticos
+	buildArchipelagoLandmarksAndProps(root, origin)
 
 	-- 4. Megaestructuras (Torres ciclópeas de amarre + 3 Transatlánticos Aéreos Gigantes)
 	local megas = Instance.new("Folder")
 	megas.Name = "Megastructures"
 
-	buildCyclopeanMooringTower(megas, "MooringPylon_NorthEast", origin + Vector3.new(470, -40, -560), -25)
-	buildCyclopeanMooringTower(megas, "MooringPylon_NorthWest", origin + Vector3.new(-520, -50, -640), 22)
-	buildCyclopeanMooringTower(megas, "MooringPylon_SouthEast", origin + Vector3.new(690, -70, 190), -65)
-	buildCyclopeanMooringTower(megas, "MooringPylon_FarWest", origin + Vector3.new(-880, -85, -140), 40)
+	buildCyclopeanMooringTower(megas, "MooringPylon_NorthEast", origin + Vector3.new(560, -40, -560), -25)
+	buildCyclopeanMooringTower(megas, "MooringPylon_NorthWest", origin + Vector3.new(-690, -50, -680), 22)
+	buildCyclopeanMooringTower(megas, "MooringPylon_SouthEast", origin + Vector3.new(720, -70, 240), -65)
+	buildCyclopeanMooringTower(megas, "MooringPylon_FarWest", origin + Vector3.new(-920, -85, -120), 40)
 
-	-- Transatlántico Heroico 1 (1,450 studs de eslora) cruzando majestuosamente frente al Mirador Norte
 	buildColossalSkyLiner(
 		megas,
 		1,
-		CFrame.new(origin + Vector3.new(180, 145, -860)) * CFrame.Angles(0, math.rad(78), 0),
+		CFrame.new(origin + Vector3.new(120, 145, -880)) * CFrame.Angles(0, math.rad(78), 0),
 		1450,
-		0.032,
-		210
+		0.030,
+		220
 	)
 
-	-- Transatlántico 2 (1,850 studs de eslora) a estribor, imponente entre la bruma naranja
 	buildColossalSkyLiner(
 		megas,
 		2,
-		CFrame.new(origin + Vector3.new(1080, 230, -290)) * CFrame.Angles(0, math.rad(14), 0),
+		CFrame.new(origin + Vector3.new(1080, 225, -260)) * CFrame.Angles(0, math.rad(14), 0),
 		1850,
-		0.024,
+		0.022,
 		260
 	)
 
-	-- Transatlántico 3 (1,150 studs de eslora) a babor, navegando alto sobre el banco de nubes
 	buildColossalSkyLiner(
 		megas,
 		3,
-		CFrame.new(origin + Vector3.new(-960, 295, -510)) * CFrame.Angles(0, math.rad(-22), 0),
+		CFrame.new(origin + Vector3.new(-1040, 285, -490)) * CFrame.Angles(0, math.rad(-22), 0),
 		1150,
-		0.028,
-		185
+		0.026,
+		190
 	)
 
 	megas.Parent = root
 
-	-- 5. Rincón Íntimo en el Mirador Norte: Mesa de madera desgastada, silla sencilla y Frasco de Especias
+	-- 5. Rincón Íntimo en la Terraza del Faro de Sotavento (-385, 24, -310): Mesa de madera y Frasco de Especias
 	local tableFolder = Instance.new("Folder")
 	tableFolder.Name = "IntimateTableSpot"
 
-	local tableBasePos = origin + Vector3.new(0, 16, -340)
+	local tableBasePos = lighthouseTerraceCenter -- origin + (-385, 24, -310)
 
-	-- Pequeña mesa de madera cálida (~2.6 studs de alto) frente al abismo de transatlánticos
 	Builder.makePart({
 		name = "TableTop",
 		size = Vector3.new(3.8, 0.22, 2.8),
@@ -832,29 +1043,27 @@ function World01_CloudPort.build(worldConfig: Types.WorldConfig, worldsContainer
 		end
 	end
 
-	-- Un farolito de puerto apoyado a un lado de la mesa para bañar el salero con luz ámbar
 	local sideLamp = Builder.makePart({
 		name = "TableBrassLantern",
 		shape = Enum.PartType.Cylinder,
 		size = Vector3.new(0.85, 0.46, 0.46),
 		cframe = CFrame.new(tableBasePos + Vector3.new(-1.15, 3.02, -0.35)) * CFrame.Angles(0, 0, math.rad(90)),
-		color = Color3.fromHex("#ffbe6b"),
+		color = COLOR_AMBER_GLASS,
 		material = Enum.Material.Glass,
-		transparency = 0.18,
+		transparency = 0.22,
 		canCollide = false,
 		castShadow = false,
 		parent = tableFolder,
 	})
-	Builder.addPointLight(sideLamp, COLOR_AMBER_GLOW, 0.78, 14, true)
+	Builder.addPointLight(sideLamp, COLOR_AMBER_GLASS, 0.62, 13, true)
 
-	local tableSurfaceCF = CFrame.new(tableBasePos + Vector3.new(0.25, 2.60, 0.05))
+	local tableSurfaceCF = CFrame.new(tableBasePos + Vector3.new(0, 2.60, 0))
 	local smallObjModel, focusPart = Builder.buildSpiceJarObject(worldConfig, tableSurfaceCF, tableFolder)
 
 	tableFolder.Parent = root
 	root.Parent = worldsContainer
 
-	local spawnPos = origin + worldConfig.spawnOffset
-	local spawnCF = CFrame.lookAt(spawnPos, Vector3.new(tableBasePos.X, spawnPos.Y, tableBasePos.Z))
+	local spawnCF = WorldRegistry.getWorldSpawnCFrame(worldConfig.id)
 
 	return {
 		worldId = worldConfig.id,

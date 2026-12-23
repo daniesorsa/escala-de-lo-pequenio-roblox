@@ -39,6 +39,8 @@ local isInspecting = false
 local isTransitioning = false
 local stayedInCurrentWorld = false
 local autoInspectedThisVisit = false
+local visitedLandmarks: { [string]: boolean } = {}
+local landmarkPollAccumulator = 0
 
 local onWorldChangedCallback: ((newWorldId: string) -> ())? = nil
 
@@ -74,6 +76,7 @@ function InteractionController.syncCurrentWorldState(worldId: string, alreadyDis
 	isInspecting = false
 	autoInspectedThisVisit = alreadyDiscovered
 	stayedInCurrentWorld = alreadyDiscovered
+	table.clear(visitedLandmarks)
 
 	local cfg = WorldRegistry.getOrDefault(worldId)
 	if alreadyDiscovered and cfg.nextWorldId ~= nil then
@@ -109,6 +112,7 @@ function InteractionController.travelToWorld(targetWorldId: string): ()
 			currentWorldId = resultWorldOrMsg
 			stayedInCurrentWorld = false
 			autoInspectedThisVisit = false
+			table.clear(visitedLandmarks)
 
 			AtmosphereController.applyWorldProfile(currentWorldId, 0.25)
 			CharacterController.applyWorldPhysics(currentWorldId)
@@ -213,7 +217,7 @@ function InteractionController.init(
 	onWorldChangedCallback = onWorldChanged
 	DiscoveryModal.mount(parentGui)
 
-	RunService.Heartbeat:Connect(function()
+	RunService.Heartbeat:Connect(function(dt: number)
 		if not activeGameplay or isInspecting or isTransitioning then
 			return
 		end
@@ -223,8 +227,36 @@ function InteractionController.init(
 		end
 
 		local hrp = CharacterController.getRootPart()
+		if hrp == nil then
+			HudController.setProximityPrompt(false, nil)
+			return
+		end
+
+		landmarkPollAccumulator += dt
+		if landmarkPollAccumulator >= 0.35 then
+			landmarkPollAccumulator = 0
+			for _, marker in ipairs(CollectionService:GetTagged(WorldBuilderUtils.LANDMARK_ZONE_TAG)) do
+				if marker:IsA("BasePart") then
+					local zoneId = marker:GetAttribute("ZoneId")
+					if type(zoneId) == "string" and not visitedLandmarks[zoneId] then
+						local radiusAttr = marker:GetAttribute("ZoneRadius")
+						local radius = if type(radiusAttr) == "number" then radiusAttr else 36
+						if (marker.Position - hrp.Position).Magnitude <= radius then
+							visitedLandmarks[zoneId] = true
+							local zTitle = marker:GetAttribute("ZoneTitle")
+							local zPoem = marker:GetAttribute("ZonePoem")
+							if type(zTitle) == "string" and type(zPoem) == "string" then
+								HudController.showLandmarkWhisper(zTitle, zPoem)
+							end
+							break
+						end
+					end
+				end
+			end
+		end
+
 		local focusPart = findSmallObjectFocusPart(currentWorldId)
-		if hrp == nil or focusPart == nil then
+		if focusPart == nil then
 			HudController.setProximityPrompt(false, nil)
 			return
 		end

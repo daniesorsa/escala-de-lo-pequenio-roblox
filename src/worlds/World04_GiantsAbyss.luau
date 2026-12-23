@@ -1,10 +1,13 @@
 --!strict
 -- World04_GiantsAbyss.luau
--- MUNDO 4: "ABISMO DE LOS GIGANTES" (Mundo Subacuático / Oceánico).
--- Fondo marino en bruma turquesa abisal, rayos volumétricos desde la superficie lejana,
--- nieve marina en suspensión, 3 gigantes mecánico-pétreos (780 - 1,180 studs) semienterrados
--- con ojos cian tenues (etiquetados EscalaSonarSilhouette para el Sonar 3D),
--- 3 pequeños hábitats científicos blancos con ojos de buey ámbar intenso, y el Vaso de agua clara.
+-- MUNDO 4: "ABISMO DE LOS GIGANTES" (Mundo Subacuático / Oceánico — Rediseño 360° Multi-Profundidad).
+-- Caldera submarina abierta de 3,600 x 3,600 studs para nado libre 3D y pilotaje del Batiscafo Ágil:
+-- - Estación Bentónica Alfa (0, 0, 145) cerca de la llegada.
+-- - Arco de las Manos Dormidas (-355, 0, -165): dos manos colosales formando un arco atravesable de 240 studs.
+-- - Jardín Hidrotermal Suroeste (-430, 0, 185): chimeneas basálticas con microburbujas tibias y algas abisales.
+-- - Cornisa del Titán Norte (-75, 8, -510): Hábitat Beta frente al rostro pétreo semienterrado.
+-- - Terraza Científica Gamma (430, 20.16, -350) al Noreste: meseta elevada con el Vaso de agua clara.
+-- Iluminación abisal suave y natural: rayos solares tenues y ojos de vidrio traslúcido (cero brillos Neon).
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AssetConfig = require(Shared:WaitForChild("AssetConfig"))
 local Types = require(Shared:WaitForChild("Types"))
+local WorldRegistry = require(Shared:WaitForChild("WorldRegistry"))
 
 local Worlds = ReplicatedStorage:WaitForChild("Worlds")
 local Builder = require(Worlds:WaitForChild("WorldBuilderUtils"))
@@ -20,12 +24,12 @@ local World04_GiantsAbyss = {}
 
 local COLOR_SEABED_DEEP = Color3.fromHex("#0c323d")
 local COLOR_SEABED_RIDGE = Color3.fromHex("#114352")
+local COLOR_BASALT_DARK = Color3.fromHex("#14262e")
 local COLOR_GIANT_STONE = Color3.fromHex("#1e3640")
 local COLOR_GIANT_SEAM = Color3.fromHex("#0e1c24")
-local COLOR_GIANT_EYE = Color3.fromHex("#72f5eb")
-local COLOR_SUNBEAM_CYAN = Color3.fromHex("#57dce8")
+local COLOR_GIANT_EYE_GLASS = Color3.fromHex("#52bfb8")
+local COLOR_SUNBEAM_CYAN = Color3.fromHex("#52c6d4")
 
--- Construye una cabeza y hombros colosales mecánico-pétreos semienterrados en la arena abisal.
 local function buildBuriedColossalHead(
 	parent: Instance,
 	name: string,
@@ -49,7 +53,6 @@ local function buildBuriedColossalHead(
 	local w = headHeight * 0.56
 	local d = headHeight * 0.62
 
-	-- Cráneo monolítico facetado
 	local skull = Builder.makePart({
 		name = "StoneMechCranium",
 		size = Vector3.new(w, headHeight, d),
@@ -60,7 +63,6 @@ local function buildBuriedColossalHead(
 		parent = giant,
 	})
 
-	-- Cresta/casco frontal
 	Builder.makePart({
 		name = "BrowPlate",
 		size = Vector3.new(w * 1.08, headHeight * 0.24, d * 1.08),
@@ -71,7 +73,6 @@ local function buildBuriedColossalHead(
 		parent = giant,
 	})
 
-	-- Mentón y placa mandibular con junturas oscuras mecánicas
 	Builder.makePart({
 		name = "JawArmorPlate",
 		size = Vector3.new(w * 0.86, headHeight * 0.34, d * 0.94),
@@ -92,15 +93,16 @@ local function buildBuriedColossalHead(
 		parent = giant,
 	})
 
-	-- Ojos débilmente encendidos (#72f5eb) apenas visibles entre la bruma turquesa
+	-- Ojos antiguos en vidrio traslúcido tenue (sin Neon estridente)
 	for _, side in ipairs({ -1, 1 }) do
 		local eye = Builder.makePart({
 			name = if side < 0 then "LeftAncientEye" else "RightAncientEye",
-			size = Vector3.new(w * 0.22, headHeight * 0.042, 6),
+			size = Vector3.new(w * 0.20, headHeight * 0.038, 6),
 			cframe = centerCF * CFrame.new(side * (w * 0.24), headHeight * 0.10, -d * 0.54),
-			color = COLOR_GIANT_EYE,
-			material = Enum.Material.Neon,
-			transparency = 0.28,
+			color = COLOR_GIANT_EYE_GLASS,
+			material = Enum.Material.Glass,
+			transparency = 0.34,
+			reflectance = 0.14,
 			canCollide = false,
 			castShadow = false,
 			parent = giant,
@@ -109,7 +111,6 @@ local function buildBuriedColossalHead(
 		CollectionService:AddTag(eye, Builder.SLOW_BEACON_TAG)
 	end
 
-	-- Hombros colosales semienterrados a ambos lados
 	for _, side in ipairs({ -1, 1 }) do
 		Builder.makePart({
 			name = "BuriedPauldron_" .. tostring(side),
@@ -131,15 +132,14 @@ local function buildBuriedColossalHead(
 	return giant
 end
 
--- Construye una mano abierta mecánico-pétrea colosal (~860 studs) emergiendo del sedimento abisal.
-local function buildBuriedColossalHand(parent: Instance, baseCF: CFrame): Model
+local function buildColossalAbyssHand(parent: Instance, name: string, baseCF: CFrame, scale: number): Model
 	local hand = Instance.new("Model")
-	hand.Name = "ColossalAbyssHand"
+	hand.Name = name
 	hand.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 
 	local palm = Builder.makePart({
 		name = "AncientPalm",
-		size = Vector3.new(290, 340, 95),
+		size = Vector3.new(250 * scale, 290 * scale, 84 * scale),
 		cframe = baseCF,
 		color = COLOR_GIANT_STONE,
 		material = Enum.Material.Slate,
@@ -147,14 +147,13 @@ local function buildBuriedColossalHand(parent: Instance, baseCF: CFrame): Model
 		parent = hand,
 	})
 
-	-- 4 Dedos articulados con junturas oscuras + 1 pulgar lateral
 	for f = 1, 4 do
-		local xOff = (f - 2.5) * 68
-		local curl = math.rad(14 + f * 4)
+		local xOff = (f - 2.5) * 58 * scale
+		local curl = math.rad(14 + f * 3)
 		local phalanx1 = Builder.makePart({
 			name = "FingerProximal_" .. tostring(f),
-			size = Vector3.new(52, 185, 68),
-			cframe = baseCF * CFrame.new(xOff, 245, -18) * CFrame.Angles(curl, 0, 0),
+			size = Vector3.new(44 * scale, 165 * scale, 58 * scale),
+			cframe = baseCF * CFrame.new(xOff, 215 * scale, -14 * scale) * CFrame.Angles(curl, 0, 0),
 			color = COLOR_GIANT_STONE,
 			material = Enum.Material.Slate,
 			canCollide = false,
@@ -163,8 +162,8 @@ local function buildBuriedColossalHand(parent: Instance, baseCF: CFrame): Model
 		Builder.makePart({
 			name = "FingerJoint_" .. tostring(f),
 			shape = Enum.PartType.Cylinder,
-			size = Vector3.new(56, 58, 58),
-			cframe = phalanx1.CFrame * CFrame.new(0, 96, 0),
+			size = Vector3.new(48 * scale, 50 * scale, 50 * scale),
+			cframe = phalanx1.CFrame * CFrame.new(0, 84 * scale, 0),
 			color = COLOR_GIANT_SEAM,
 			material = Enum.Material.Metal,
 			canCollide = false,
@@ -172,8 +171,8 @@ local function buildBuriedColossalHand(parent: Instance, baseCF: CFrame): Model
 		})
 		Builder.makePart({
 			name = "FingerDistal_" .. tostring(f),
-			size = Vector3.new(44, 165, 56),
-			cframe = phalanx1.CFrame * CFrame.new(0, 172, -24) * CFrame.Angles(curl * 1.1, 0, 0),
+			size = Vector3.new(38 * scale, 148 * scale, 48 * scale),
+			cframe = phalanx1.CFrame * CFrame.new(0, 152 * scale, -20 * scale) * CFrame.Angles(curl * 1.1, 0, 0),
 			color = COLOR_GIANT_STONE,
 			material = Enum.Material.Slate,
 			canCollide = false,
@@ -183,8 +182,8 @@ local function buildBuriedColossalHand(parent: Instance, baseCF: CFrame): Model
 
 	Builder.makePart({
 		name = "ThumbSegment",
-		size = Vector3.new(58, 195, 72),
-		cframe = baseCF * CFrame.new(178, 90, -34) * CFrame.Angles(math.rad(18), 0, math.rad(-38)),
+		size = Vector3.new(50 * scale, 168 * scale, 62 * scale),
+		cframe = baseCF * CFrame.new(152 * scale, 78 * scale, -28 * scale) * CFrame.Angles(math.rad(18), 0, math.rad(-38)),
 		color = COLOR_GIANT_STONE,
 		material = Enum.Material.Slate,
 		canCollide = false,
@@ -198,6 +197,174 @@ local function buildBuriedColossalHand(parent: Instance, baseCF: CFrame): Model
 	return hand
 end
 
+-- Construye hitos submarinos explorables 360° (jardín hidrotermal, arco de manos, boyas y meseta oriental).
+local function buildSubmarineLandmarks360(parent: Instance, origin: Vector3): ()
+	local landmarks = Instance.new("Folder")
+	landmarks.Name = "AbyssLandmarks360"
+
+	-- 1. ESTACIÓN BENTÓNICA ALFA (0, 0, 145) cerca de la llegada
+	Builder.buildUnderwaterHabitat(
+		landmarks,
+		CFrame.new(origin + Vector3.new(0, 0, 145)) * CFrame.Angles(0, math.rad(28), 0)
+	)
+	Builder.registerLandmarkZone(
+		landmarks,
+		"W4_EstacionAlfa",
+		"Estación Bentónica Alfa",
+		"Tras escotillas tibias, cuadernos húmedos miden la calma de las profundidades.",
+		origin + Vector3.new(0, 8, 145),
+		52
+	)
+
+	-- 2. JARDÍN HIDROTERMAL SUROESTE (-430, 0, 185): Chimeneas basálticas con microburbujas y algas gigantes
+	local ventGarden = origin + Vector3.new(-430, 0, 185)
+	local chimneySpecs = {
+		{ off = Vector3.new(-28, 0, -16), h = 64, r = 14 },
+		{ off = Vector3.new(22, 0, 18), h = 82, r = 18 },
+		{ off = Vector3.new(-4, 0, 32), h = 46, r = 11 },
+		{ off = Vector3.new(38, 0, -28), h = 54, r = 13 },
+	}
+	for idx, ch in ipairs(chimneySpecs) do
+		local spire = Builder.makePart({
+			name = "HydrothermalChimney_" .. tostring(idx),
+			shape = Enum.PartType.Cylinder,
+			size = Vector3.new(ch.h, ch.r, ch.r),
+			cframe = CFrame.new(ventGarden + ch.off + Vector3.new(0, ch.h * 0.45, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+			color = COLOR_BASALT_DARK,
+			material = Enum.Material.Basalt,
+			parent = landmarks,
+		})
+		local ventTop = Builder.makePart({
+			name = "ChimneyVentCrown_" .. tostring(idx),
+			shape = Enum.PartType.Ball,
+			size = Vector3.new(ch.r * 0.8, 3, ch.r * 0.8),
+			cframe = CFrame.new(ventGarden + ch.off + Vector3.new(0, ch.h * 0.9, 0)),
+			color = Color3.fromHex("#705038"),
+			material = Enum.Material.Slate,
+			parent = landmarks,
+		})
+		local plume = Instance.new("ParticleEmitter")
+		plume.Name = "WarmHydrothermalBubbles"
+		plume.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		plume.Color = ColorSequence.new(Color3.fromHex("#a6dce3"), Color3.fromHex("#276a78"))
+		plume.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 2.2),
+			NumberSequenceKeypoint.new(0.6, 5.5),
+			NumberSequenceKeypoint.new(1, 9.0),
+		})
+		plume.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.55),
+			NumberSequenceKeypoint.new(0.7, 0.78),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		plume.Lifetime = NumberRange.new(6, 10)
+		plume.Rate = 8
+		plume.Speed = NumberRange.new(8, 14)
+		plume.EmissionDirection = Enum.NormalId.Top
+		plume.SpreadAngle = Vector2.new(10, 10)
+		plume.Parent = ventTop
+		local _ = spire
+	end
+	-- Frondas de kelp abisal suavemente curvadas
+	for k = 1, 8 do
+		local ang = math.rad(k * 45)
+		local kPos = ventGarden + Vector3.new(math.cos(ang) * 52, 0, math.sin(ang) * 52)
+		local kBase = Builder.makePart({
+			name = "KelpAnchor_" .. tostring(k),
+			size = Vector3.new(1.2, 1.2, 1.2),
+			cframe = CFrame.new(kPos),
+			color = COLOR_SEABED_DEEP,
+			transparency = 1,
+			canCollide = false,
+			parent = landmarks,
+		})
+		local kTip = Builder.makePart({
+			name = "KelpTip_" .. tostring(k),
+			size = Vector3.new(1.2, 1.2, 1.2),
+			cframe = CFrame.new(kPos + Vector3.new(math.sin(k) * 8, 55 + (k % 3) * 14, math.cos(k) * 8)),
+			color = COLOR_SEABED_DEEP,
+			transparency = 1,
+			canCollide = false,
+			parent = landmarks,
+		})
+		local ka0 = Instance.new("Attachment")
+		ka0.Parent = kBase
+		local ka1 = Instance.new("Attachment")
+		ka1.Parent = kTip
+		local frond = Instance.new("Beam")
+		frond.Attachment0 = ka0
+		frond.Attachment1 = ka1
+		frond.Color = ColorSequence.new(Color3.fromHex("#185956"), Color3.fromHex("#2c8c7c"))
+		frond.Width0 = 3.4
+		frond.Width1 = 0.8
+		frond.CurveSize0 = 12
+		frond.CurveSize1 = -10
+		frond.Transparency = NumberSequence.new(0.18)
+		frond.LightInfluence = 0.8
+		frond.FaceCamera = true
+		frond.Segments = 16
+		frond.Parent = kBase
+	end
+	Builder.registerLandmarkZone(
+		landmarks,
+		"W4_JardinHidrotermal",
+		"Chimeneas Hidrotermales",
+		"Columnas de calor antiguo suben despacio hacia una superficie invisible.",
+		ventGarden + Vector3.new(0, 18, 0),
+		85
+	)
+
+	-- 3. CORNISA DEL TITÁN NORTE & HÁBITAT BETA (-75, 8, -510)
+	local northRidge = origin + Vector3.new(-75, 8, -510)
+	Builder.makePart({
+		name = "NorthOutpostPlateau",
+		shape = Enum.PartType.Cylinder,
+		size = Vector3.new(18, 125, 125),
+		cframe = CFrame.new(origin + Vector3.new(-75, -1, -510)) * CFrame.Angles(0, 0, math.rad(90)),
+		color = COLOR_SEABED_RIDGE,
+		material = Enum.Material.Slate,
+		parent = landmarks,
+	})
+	Builder.buildUnderwaterHabitat(
+		landmarks,
+		CFrame.new(northRidge) * CFrame.Angles(0, math.rad(-18), 0)
+	)
+	Builder.registerLandmarkZone(
+		landmarks,
+		"W4_CornisaTitanNorte",
+		"Cornisa del Titán Norte",
+		"Un rostro de piedra descansa en la bruma desde antes de que hubiera mapas.",
+		northRidge + Vector3.new(0, 12, 0),
+		78
+	)
+
+	-- 4. TERRAZA CIENTÍFICA GAMMA AL NORESTE (430, 20.16, -350): Meseta elevada del Vaso de agua clara
+	local gammaBase = origin + Vector3.new(430, 20.16, -350)
+	Builder.makePart({
+		name = "GammaMesaColumn",
+		shape = Enum.PartType.Cylinder,
+		size = Vector3.new(24.32, 165, 165),
+		cframe = CFrame.new(origin + Vector3.new(430, 8.0, -350)) * CFrame.Angles(0, 0, math.rad(90)),
+		color = COLOR_SEABED_RIDGE,
+		material = Enum.Material.Slate,
+		parent = landmarks,
+	})
+	Builder.buildUnderwaterHabitat(
+		landmarks,
+		CFrame.new(gammaBase + Vector3.new(-32, 0, -18)) * CFrame.Angles(0, math.rad(-48), 0)
+	)
+	Builder.registerLandmarkZone(
+		landmarks,
+		"W4_TerrazaGamma",
+		"Terraza de Observación Gamma",
+		"Sobre la meseta oriental, el agua quieta cabe entera en un vaso claro.",
+		gammaBase + Vector3.new(0, 10, 0),
+		68
+	)
+
+	landmarks.Parent = parent
+end
+
 function World04_GiantsAbyss.build(worldConfig: Types.WorldConfig, worldsContainer: Instance): Types.WorldRuntimeAnchors
 	local existing = worldsContainer:FindFirstChild("World04_Sector")
 	if existing then
@@ -209,49 +376,63 @@ function World04_GiantsAbyss.build(worldConfig: Types.WorldConfig, worldsContain
 
 	local origin = worldConfig.sectorOrigin -- (0, -600, 12000)
 
-	-- 1. Lecho marino ondulado, nieve marina en suspensión y rayos volumétricos desde la superficie
+	-- 1. Caldera submarina abierta de 3,600 x 3,600 studs (4 cuadrantes de 1,804 x 1,804)
 	local seabedFolder = Instance.new("Folder")
-	seabedFolder.Name = "AbyssalSeabed"
+	seabedFolder.Name = "AbyssalSeabed360"
 
-	local oceanFloor = Builder.makePart({
-		name = "AbyssFloorPlain",
-		size = Vector3.new(2048, 20, 2048),
-		cframe = CFrame.new(origin + Vector3.new(0, -10, -260)),
+	for _, qx in ipairs({ -900, 900 }) do
+		for _, qz in ipairs({ -900, 900 }) do
+			Builder.makePart({
+				name = string.format("AbyssFloorQuadrant_%d_%d", qx, qz),
+				size = Vector3.new(1804, 20, 1804),
+				cframe = CFrame.new(origin + Vector3.new(qx, -10, qz - 120)),
+				color = COLOR_SEABED_DEEP,
+				material = Enum.Material.Slate,
+				parent = seabedFolder,
+			})
+		end
+	end
+
+	local snowVolumePlane = Builder.makePart({
+		name = "MarineSnowEmitterPlane",
+		size = Vector3.new(1600, 2, 1600),
+		cframe = CFrame.new(origin + Vector3.new(0, 4, -140)),
 		color = COLOR_SEABED_DEEP,
-		material = Enum.Material.Slate,
+		transparency = 1,
+		canCollide = false,
+		castShadow = false,
 		parent = seabedFolder,
 	})
 
-	-- Nieve marina flotando lentamente en todo el volumen subacuático
 	local marineSnow = Instance.new("ParticleEmitter")
 	marineSnow.Name = "AbyssMarineSnow"
 	marineSnow.Texture = "rbxasset://textures/particles/smoke_main.dds"
-	marineSnow.Color = ColorSequence.new(Color3.fromHex("#b8f5fa"), Color3.fromHex("#4ca8ba"))
+	marineSnow.Color = ColorSequence.new(Color3.fromHex("#a6e5eb"), Color3.fromHex("#3c8c9c"))
 	marineSnow.Size = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0.45),
-		NumberSequenceKeypoint.new(0.5, 0.9),
+		NumberSequenceKeypoint.new(0.5, 0.85),
 		NumberSequenceKeypoint.new(1, 0.35),
 	})
 	marineSnow.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.3, 0.45),
-		NumberSequenceKeypoint.new(0.8, 0.55),
+		NumberSequenceKeypoint.new(0.3, 0.55),
+		NumberSequenceKeypoint.new(0.8, 0.65),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	marineSnow.Lifetime = NumberRange.new(12, 18)
-	marineSnow.Rate = 45
+	marineSnow.Rate = 40
 	marineSnow.Speed = NumberRange.new(2, 5)
 	marineSnow.EmissionDirection = Enum.NormalId.Top
 	marineSnow.SpreadAngle = Vector2.new(85, 85)
-	marineSnow.Parent = oceanFloor
+	marineSnow.Parent = snowVolumePlane
 
-	-- Crestas y dunas submarinas suaves
 	local ridges = {
-		{ x = -180, y = -24, z = -120, sx = 340, sy = 76, sz = 290 },
-		{ x = 210, y = -22, z = -260, sx = 390, sy = 84, sz = 320 },
-		{ x = 0, y = -29, z = -410, sx = 190, sy = 74, sz = 180 }, -- Meseta frente al Hábitat Norte (cima en Y = +8)
-		{ x = -420, y = -10, z = -560, sx = 520, sy = 115, sz = 440 },
-		{ x = 460, y = -8, z = -610, sx = 560, sy = 125, sz = 460 },
+		{ x = -180, y = -26, z = -40, sx = 340, sy = 76, sz = 290 },
+		{ x = 190, y = -24, z = -160, sx = 390, sy = 84, sz = 320 },
+		{ x = -540, y = -12, z = -560, sx = 520, sy = 115, sz = 440 },
+		{ x = 580, y = -10, z = -680, sx = 560, sy = 125, sz = 460 },
+		{ x = 310, y = -20, z = 240, sx = 460, sy = 92, sz = 380 },
+		{ x = -220, y = -22, z = 420, sx = 490, sy = 88, sz = 360 },
 	}
 	for idx, r in ipairs(ridges) do
 		Builder.makePart({
@@ -265,13 +446,13 @@ function World04_GiantsAbyss.build(worldConfig: Types.WorldConfig, worldsContain
 		})
 	end
 
-	-- Rayos volumétricos de luz solar cayendo desde la superficie lejana (Beams anchos semitransparentes)
+	-- Rayos volumétricos muy sutiles y pictóricos desde la superficie lejana (LightEmission bajo = 0.22)
 	local sunShaftCoords = {
-		Vector3.new(-140, 0, 20),
-		Vector3.new(125, 0, -140),
-		Vector3.new(-65, 0, -340),
-		Vector3.new(220, 0, -490),
-		Vector3.new(-290, 0, -520),
+		Vector3.new(-150, 0, 40),
+		Vector3.new(165, 0, -120),
+		Vector3.new(-350, 0, -165),
+		Vector3.new(410, 0, -340),
+		Vector3.new(-80, 0, -490),
 	}
 	for idx, shaftPos in ipairs(sunShaftCoords) do
 		local topPart = Builder.makePart({
@@ -302,74 +483,77 @@ function World04_GiantsAbyss.build(worldConfig: Types.WorldConfig, worldsContain
 		local shaft = Instance.new("Beam")
 		shaft.Attachment0 = a0
 		shaft.Attachment1 = a1
-		shaft.Color = ColorSequence.new(Color3.fromHex("#96f7ff"), Color3.fromHex("#0c4f61"))
-		shaft.Width0 = 38
-		shaft.Width1 = 96
+		shaft.Color = ColorSequence.new(Color3.fromHex("#7cd7e3"), Color3.fromHex("#0c4859"))
+		shaft.Width0 = 36
+		shaft.Width1 = 92
 		shaft.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.78),
-			NumberSequenceKeypoint.new(0.5, 0.84),
+			NumberSequenceKeypoint.new(0, 0.86),
+			NumberSequenceKeypoint.new(0.5, 0.91),
 			NumberSequenceKeypoint.new(1, 1),
 		})
 		shaft.FaceCamera = true
-		shaft.LightEmission = 0.85
-		shaft.LightInfluence = 0
+		shaft.LightEmission = 0.22
+		shaft.LightInfluence = 0.15
 		shaft.Parent = topPart
 	end
 
 	seabedFolder.Parent = root
 
-	-- 2. Tres pequeños hábitats científicos blancos con ojos de buey ámbar intenso (#ff9d2e)
-	local habitatsFolder = Instance.new("Folder")
-	habitatsFolder.Name = "HumanScientificHabitats"
+	-- 2. Hábitats científicos e hitos submarinos en 360°
+	buildSubmarineLandmarks360(root, origin)
 
-	Builder.buildUnderwaterHabitat(
-		habitatsFolder,
-		CFrame.new(origin + Vector3.new(-28, 0, 124)) * CFrame.Angles(0, math.rad(30), 0)
-	)
-	Builder.buildUnderwaterHabitat(
-		habitatsFolder,
-		CFrame.new(origin + Vector3.new(64, 0, -165)) * CFrame.Angles(0, math.rad(-42), 0)
-	)
-	Builder.buildUnderwaterHabitat(
-		habitatsFolder,
-		CFrame.new(origin + Vector3.new(-26, 6.5, -402)) * CFrame.Angles(0, math.rad(25), 0)
-	)
-
-	habitatsFolder.Parent = root
-
-	-- 3. Megaestructuras: Gigantes mecánico-pétreos dormidos en la bruma abisal (780 - 1,150 studs)
+	-- 3. Megaestructuras: Gigantes mecánico-pétreos dormidos + Arco atravesable de las Manos Dormidas
 	local giantsFolder = Instance.new("Folder")
 	giantsFolder.Name = "SleepingAbyssGiants"
 
-	-- Gigante Central Norte: Cabeza colosal inclinada observando en silencio sobre el tercer hábitat
+	-- Titán Norte observando en silencio tras la Cornisa Beta
 	buildBuriedColossalHead(
 		giantsFolder,
 		"ColossalTitanHead_North",
-		CFrame.new(origin + Vector3.new(40, 210, -940)) * CFrame.Angles(math.rad(16), math.rad(-14), math.rad(-18)),
+		CFrame.new(origin + Vector3.new(-85, 195, -940)) * CFrame.Angles(math.rad(16), math.rad(12), math.rad(-18)),
 		790
 	)
 
-	-- Mano abierta colosal emergiendo a babor
-	buildBuriedColossalHand(
+	-- ARCO DE LAS MANOS DORMIDAS (-355, 0, -165): Dos manos colosales enfrentadas formando un arco submarino de 240 studs
+	local archCenter = origin + Vector3.new(-355, 0, -165)
+	buildColossalAbyssHand(
 		giantsFolder,
-		CFrame.new(origin + Vector3.new(-520, 75, -520)) * CFrame.Angles(math.rad(-18), math.rad(38), math.rad(-22))
+		"ArchSleepingHand_West",
+		CFrame.new(archCenter + Vector3.new(-155, 42, 0))
+			* CFrame.Angles(math.rad(-8), math.rad(86), math.rad(-32)),
+		0.82
+	)
+	buildColossalAbyssHand(
+		giantsFolder,
+		"ArchSleepingHand_East",
+		CFrame.new(archCenter + Vector3.new(155, 42, 0))
+			* CFrame.Angles(math.rad(-8), math.rad(-94), math.rad(32)),
+		0.82
+	)
+	Builder.registerLandmarkZone(
+		giantsFolder,
+		"W4_ArcoManos",
+		"Arco de las Manos Dormidas",
+		"Dedos de piedra antigua sostienen sin esfuerzo el peso oscuro del océano.",
+		archCenter + Vector3.new(0, 75, 0),
+		125
 	)
 
-	-- Segundo Titán durmiente recostado de perfil a estribor
+	-- Segundo Titán durmiente recostado al Este detrás de la Terraza Gamma
 	buildBuriedColossalHead(
 		giantsFolder,
 		"ColossalTitanHead_East",
-		CFrame.new(origin + Vector3.new(690, 115, -430)) * CFrame.Angles(math.rad(12), math.rad(-68), math.rad(56)),
+		CFrame.new(origin + Vector3.new(790, 125, -420)) * CFrame.Angles(math.rad(12), math.rad(-68), math.rad(56)),
 		980
 	)
 
 	giantsFolder.Parent = root
 
-	-- 4. Rincón íntimo en la meseta frente al tercer hábitat (0, 8, -410): pedestal marino y el Vaso de agua clara
+	-- 4. Rincón íntimo en la Terraza Científica Gamma (430, 20.16, -350): Pedestal marino y Vaso de agua clara
 	local glassSpot = Instance.new("Folder")
 	glassSpot.Name = "IntimateWaterGlassStand"
 
-	local standBase = origin + Vector3.new(0, 8.0, -410)
+	local standBase = origin + Vector3.new(430, 20.16, -350)
 
 	Builder.makePart({
 		name = "ObservationTablePedestal",
@@ -390,14 +574,13 @@ function World04_GiantsAbyss.build(worldConfig: Types.WorldConfig, worldsContain
 		parent = glassSpot,
 	})
 
-	local surfaceCF = CFrame.new(standBase + Vector3.new(0, 3.04, 0))
+	local surfaceCF = CFrame.new(standBase + Vector3.new(0, 3.04, 0)) -- Y = 20.16 + 3.04 = 23.20
 	local smallObjModel, focusPart = Builder.buildClearWaterGlassObject(worldConfig, surfaceCF, glassSpot)
 
 	glassSpot.Parent = root
 	root.Parent = worldsContainer
 
-	local spawnPos = origin + worldConfig.spawnOffset
-	local spawnCF = CFrame.lookAt(spawnPos, Vector3.new(standBase.X, spawnPos.Y, standBase.Z))
+	local spawnCF = WorldRegistry.getWorldSpawnCFrame(worldConfig.id)
 
 	return {
 		worldId = worldConfig.id,

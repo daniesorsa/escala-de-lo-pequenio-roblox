@@ -211,7 +211,9 @@ CameraController.init(
 	CharacterController.isSprinting,
 	AtmosphereController.getClientHorizonFolder,
 	VehicleController.isMounted,
-	VehicleController.isBoosting
+	VehicleController.isBoosting,
+	VehicleController.getHeadingYaw,
+	VehicleController.getHorizontalSpeed
 )
 
 -- Bloquear movimiento del personaje mientras corre el Tour de Cámara de la Pantalla de Título

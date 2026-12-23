@@ -1,8 +1,9 @@
 --!strict
 -- VehicleCatalogBuilder.luau
--- Construye los modelos 3D multi-pieza estilizados de los vehículos de cada mundo
--- (con gancho limpio a AssetConfig) e instala los Constraints físicos reales
--- (VectorForce, LinearVelocity, AlignOrientation) controlados con NetworkOwnership del jugador.
+-- Construye los modelos 3D multi-pieza estilizados de los vehículos con cabina cerrada
+-- (el viajero desaparece limpiamente dentro del vehículo, cero fusión de avatares R15),
+-- materiales PBR naturales sin brillos Neon artificiales y chasis físico esférico sin fricción
+-- que jamás se atasca en rampas, dunas o bordes.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -46,7 +47,7 @@ local function addSubPart(
 	return p
 end
 
-local function addDualTrail(
+local function addSubtleTrail(
 	parentPart: BasePart,
 	offsetLeft: Vector3,
 	offsetRight: Vector3,
@@ -71,17 +72,18 @@ local function addDualTrail(
 	tr.Attachment1 = a1
 	tr.Color = ColorSequence.new(c1, c2)
 	tr.Lifetime = lifetime
-	tr.MinLength = 0.08
-	tr.LightEmission = 0.75
+	tr.MinLength = 0.1
+	tr.LightEmission = 0.18
+	tr.LightInfluence = 0.65
 	tr.FaceCamera = false
 	tr.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.15),
-		NumberSequenceKeypoint.new(0.7, 0.55),
+		NumberSequenceKeypoint.new(0, 0.42),
+		NumberSequenceKeypoint.new(0.65, 0.72),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	tr.WidthScale = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, width),
-		NumberSequenceKeypoint.new(1, 0.15),
+		NumberSequenceKeypoint.new(1, 0.12),
 	})
 	tr.Parent = parentPart
 	return tr
@@ -92,7 +94,6 @@ local function installPhysicsConstraints(chassis: BasePart): ()
 	centerAtt.Name = "PhysicsCenterAttachment"
 	centerAtt.Parent = chassis
 
-	-- 1. VectorForce: suspensión por raycast / sustentación aerodinámica / flotabilidad 3D
 	local vf = Instance.new("VectorForce")
 	vf.Name = "SuspensionVectorForce"
 	vf.Attachment0 = centerAtt
@@ -101,7 +102,6 @@ local function installPhysicsConstraints(chassis: BasePart): ()
 	vf.Force = Vector3.zero
 	vf.Parent = chassis
 
-	-- 2. LinearVelocity: propulsión horizontal (Planar en vehículos de suelo/planeo) o Vector 3D (Submarino)
 	local lv = Instance.new("LinearVelocity")
 	lv.Name = "DriveLinearVelocity"
 	lv.Attachment0 = centerAtt
@@ -110,13 +110,12 @@ local function installPhysicsConstraints(chassis: BasePart): ()
 	lv.MaxForce = 0
 	lv.Parent = chassis
 
-	-- 3. AlignOrientation: balanceo suave en curvas, cabeceo y estabilidad giroscópica
 	local ao = Instance.new("AlignOrientation")
 	ao.Name = "AttitudeAlignOrientation"
 	ao.Mode = Enum.OrientationAlignmentMode.OneAttachment
 	ao.Attachment0 = centerAtt
-	ao.MaxTorque = 450000
-	ao.Responsiveness = 18
+	ao.MaxTorque = 850000
+	ao.Responsiveness = 26
 	ao.CFrame = chassis.CFrame
 	ao.Parent = chassis
 end
@@ -135,40 +134,56 @@ function VehicleCatalogBuilder.buildVehicleModel(worldConfig: Types.WorldConfig,
 	local model = Instance.new("Model")
 	model.Name = "Vehicle_" .. spec.id
 
+	-- Núcleo físico esférico invisible con cero fricción y cero rebote: desliza sobre cualquier desnivel sin trabarse.
 	local chassis = Instance.new("Part")
 	chassis.Name = "Chassis"
-	chassis.Size = Vector3.new(3.4, 1.3, 7.6)
+	chassis.Shape = Enum.PartType.Ball
+	chassis.Size = Vector3.new(3.0, 3.0, 3.0)
 	chassis.CFrame = spawnCF
 	chassis.Color = spec.primaryColor
-	chassis.Material = Enum.Material.Metal
+	chassis.Material = Enum.Material.SmoothPlastic
+	chassis.Transparency = 1
 	chassis.TopSurface = Enum.SurfaceType.Smooth
 	chassis.BottomSurface = Enum.SurfaceType.Smooth
 	chassis.Anchored = false
-	chassis.CanCollide = true
-	chassis.CustomPhysicalProperties = PhysicalProperties.new(1.2, 0.15, 0.05, 1, 1)
+	chassis.CanCollide = (spec.archetype ~= "Glider")
+	chassis.CustomPhysicalProperties = PhysicalProperties.new(1.4, 0.01, 0.0, 100, 100)
 	chassis.Parent = model
 	model.PrimaryPart = chassis
 
-	-- Punto donde se sienta/acopla el Viajero Silencioso
 	local seatAtt = Instance.new("Attachment")
 	seatAtt.Name = "PilotSeatAttachment"
-	seatAtt.Position = Vector3.new(0, 1.65, 0.35)
+	seatAtt.Position = Vector3.new(0, 0, 0)
 	seatAtt.Parent = chassis
 
 	if spec.archetype == "Hover" then
-		-- Aeromoto / Aero-Deslizador / Deslizador de Tinta
-		addSubPart(model, chassis, "NoseFairing", Enum.PartType.Block, Vector3.new(2.2, 0.85, 3.4), CFrame.new(0, 0.2, -3.6) * CFrame.Angles(math.rad(10), 0, 0), spec.primaryColor, Enum.Material.SmoothPlastic, nil)
-		addSubPart(model, chassis, "AccentTrim", Enum.PartType.Block, Vector3.new(2.5, 0.26, 6.8), CFrame.new(0, 0.42, -0.4), spec.accentColor, Enum.Material.SmoothPlastic, nil)
-		addSubPart(model, chassis, "Handlebar", Enum.PartType.Cylinder, Vector3.new(2.4, 0.22, 0.22), CFrame.new(0, 1.35, -1.35) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromHex("#d9aa55"), Enum.Material.Metal, nil)
+		-- Aeromoto cerrada estilo Sable: carenado aerodinámico + cúpula oscura donde viaja el piloto
+		addSubPart(model, chassis, "MainHullBody", Enum.PartType.Block, Vector3.new(2.8, 1.05, 7.6), CFrame.new(0, 0, 0), spec.primaryColor, Enum.Material.Metal, nil)
+		addSubPart(model, chassis, "NoseProtrusion", Enum.PartType.Block, Vector3.new(1.9, 0.72, 3.6), CFrame.new(0, 0.08, -4.2) * CFrame.Angles(math.rad(7), 0, 0), spec.primaryColor, Enum.Material.Metal, nil)
+		addSubPart(model, chassis, "AccentStripe", Enum.PartType.Block, Vector3.new(2.1, 0.22, 8.2), CFrame.new(0, 0.48, -0.8), spec.accentColor, Enum.Material.SmoothPlastic, nil)
+		addSubPart(model, chassis, "TintedCanopy", Enum.PartType.Ball, Vector3.new(2.05, 1.35, 4.2), CFrame.new(0, 0.68, -0.2), Color3.fromHex("#18202b"), Enum.Material.Glass, 0.18)
 
+		-- Aletas delanteras estilo speeder
 		for _, side in ipairs({ -1, 1 }) do
+			addSubPart(
+				model,
+				chassis,
+				"FrontVane_" .. tostring(side),
+				Enum.PartType.Block,
+				Vector3.new(0.18, 0.55, 2.8),
+				CFrame.new(side * 1.15, 0.05, -4.4) * CFrame.Angles(0, math.rad(side * -6), math.rad(side * 14)),
+				spec.accentColor,
+				Enum.Material.Metal,
+				nil
+			)
+
 			local pod = addSubPart(
 				model,
 				chassis,
 				if side < 0 then "LeftThrusterPod" else "RightThrusterPod",
 				Enum.PartType.Cylinder,
-				Vector3.new(3.6, 1.05, 1.05),
-				CFrame.new(side * 1.85, -0.1, 1.4) * CFrame.Angles(0, math.rad(90), 0),
+				Vector3.new(3.8, 1.05, 1.05),
+				CFrame.new(side * 1.75, -0.05, 1.6) * CFrame.Angles(0, math.rad(90), 0),
 				spec.primaryColor,
 				Enum.Material.Metal,
 				nil
@@ -176,165 +191,138 @@ function VehicleCatalogBuilder.buildVehicleModel(worldConfig: Types.WorldConfig,
 			addSubPart(
 				model,
 				chassis,
-				"ThrusterGlow_" .. tostring(side),
+				"ThrusterLens_" .. tostring(side),
 				Enum.PartType.Cylinder,
-				Vector3.new(0.25, 0.82, 0.82),
-				CFrame.new(side * 1.85, -0.1, 3.22) * CFrame.Angles(0, math.rad(90), 0),
+				Vector3.new(0.22, 0.78, 0.78),
+				CFrame.new(side * 1.75, -0.05, 3.52) * CFrame.Angles(0, math.rad(90), 0),
 				spec.accentColor,
-				Enum.Material.Neon,
-				nil
+				Enum.Material.Glass,
+				0.15
 			)
-			addDualTrail(pod, Vector3.new(-1.7, 0, -0.25), Vector3.new(-1.7, 0, 0.25), spec.accentColor, Color3.fromHex("#ffd199"), 0.55, 1.0)
+			addSubtleTrail(pod, Vector3.new(-1.8, 0, -0.22), Vector3.new(-1.8, 0, 0.22), spec.accentColor, Color3.fromHex("#deb892"), 0.45, 0.75)
 		end
 
 	elseif spec.archetype == "Glider" then
-		-- Planeador Orbital (W2) / Ala Delta Mecánica (W5) / Planeador Delta (W8)
-		chassis.Size = Vector3.new(2.2, 0.7, 5.8)
-		chassis.CanCollide = false
-		seatAtt.Position = Vector3.new(0, -1.35, 0.2)
+		-- Planeador Orbital / Ala Delta con fuselaje aerodinámico central y cabina de cristal ámbar
+		addSubPart(model, chassis, "AeroFuselage", Enum.PartType.Ball, Vector3.new(2.1, 1.5, 7.8), CFrame.new(0, 0.1, 0), spec.primaryColor, Enum.Material.Metal, nil)
+		addSubPart(model, chassis, "GliderCanopy", Enum.PartType.Ball, Vector3.new(1.65, 1.15, 3.6), CFrame.new(0, 0.55, -0.9), Color3.fromHex("#262220"), Enum.Material.Glass, 0.20)
+		addSubPart(model, chassis, "SpineKeel", Enum.PartType.Block, Vector3.new(0.32, 0.65, 8.2), CFrame.new(0, 0.45, 0.2), spec.accentColor, Enum.Material.Metal, nil)
 
-		-- Quilla dorsal central
-		addSubPart(model, chassis, "SpineKeel", Enum.PartType.Block, Vector3.new(0.45, 0.45, 7.6), CFrame.new(0, 0.35, 0), spec.accentColor, Enum.Material.Metal, nil)
-
-		-- Alas delta barridas a babor y estribor
 		for _, side in ipairs({ -1, 1 }) do
 			local wing = addSubPart(
 				model,
 				chassis,
 				if side < 0 then "LeftDeltaWing" else "RightDeltaWing",
 				Enum.PartType.Block,
-				Vector3.new(7.4, 0.16, 4.4),
-				CFrame.new(side * 4.1, 0.3, 0.4) * CFrame.Angles(0, math.rad(side * -18), math.rad(side * 5)),
+				Vector3.new(8.2, 0.16, 4.4),
+				CFrame.new(side * 4.5, 0.28, 0.4) * CFrame.Angles(0, math.rad(side * -18), math.rad(side * 4)),
 				spec.primaryColor,
-				Enum.Material.Fabric,
-				0.06
+				Enum.Material.SmoothPlastic,
+				nil
 			)
 			addSubPart(
 				model,
 				chassis,
-				"WingLeadingSpar_" .. tostring(side),
+				"WingGoldLeading_" .. tostring(side),
 				Enum.PartType.Block,
-				Vector3.new(7.6, 0.22, 0.35),
-				CFrame.new(side * 4.1, 0.34, -1.65) * CFrame.Angles(0, math.rad(side * -18), math.rad(side * 5)),
+				Vector3.new(8.3, 0.22, 0.36),
+				CFrame.new(side * 4.5, 0.32, -1.65) * CFrame.Angles(0, math.rad(side * -18), math.rad(side * 4)),
 				spec.accentColor,
 				Enum.Material.Metal,
 				nil
 			)
-			addDualTrail(
-				wing,
-				Vector3.new(side * 3.5, 0, -0.2),
-				Vector3.new(side * 3.5, 0, 0.2),
-				spec.accentColor,
-				spec.primaryColor,
-				0.85,
-				0.8
-			)
+			addSubtleTrail(wing, Vector3.new(side * 3.9, 0, -0.18), Vector3.new(side * 3.9, 0, 0.18), spec.accentColor, spec.primaryColor, 0.7, 0.55)
 		end
 
-		-- Barra de agarre del piloto
-		addSubPart(model, chassis, "ControlBar", Enum.PartType.Cylinder, Vector3.new(3.2, 0.18, 0.18), CFrame.new(0, -0.85, -1.1) * CFrame.Angles(0, 0, math.rad(90)), spec.accentColor, Enum.Material.Metal, nil)
-
 	elseif spec.archetype == "Moto" then
-		-- Moto Todoterreno Ártica (Mundo 3)
-		chassis.Size = Vector3.new(2.2, 1.4, 6.8)
-		seatAtt.Position = Vector3.new(0, 1.55, 0.25)
+		-- Moto Ártica carenada con parabrisas térmico oscuro (sin avatar incrustado)
+		addSubPart(model, chassis, "MotoFrame", Enum.PartType.Block, Vector3.new(1.75, 1.35, 6.6), CFrame.new(0, 0.05, 0), spec.primaryColor, Enum.Material.Metal, nil)
+		addSubPart(model, chassis, "RustTankFairing", Enum.PartType.Block, Vector3.new(1.9, 1.15, 3.2), CFrame.new(0, 0.55, -0.7), spec.accentColor, Enum.Material.Metal, nil)
+		addSubPart(model, chassis, "EnclosedCanopy", Enum.PartType.Ball, Vector3.new(1.72, 1.45, 3.8), CFrame.new(0, 0.92, -0.3), Color3.fromHex("#1d262e"), Enum.Material.Glass, 0.18)
+		addSubPart(model, chassis, "RearCargoPack", Enum.PartType.Block, Vector3.new(2.0, 0.85, 1.9), CFrame.new(0, 0.65, 2.2), Color3.fromHex("#373f47"), Enum.Material.Metal, nil)
 
-		addSubPart(model, chassis, "FuelTank", Enum.PartType.Block, Vector3.new(1.5, 1.1, 2.5), CFrame.new(0, 0.75, -0.8), spec.accentColor, Enum.Material.Metal, nil)
-		addSubPart(model, chassis, "FrontCowling", Enum.PartType.Block, Vector3.new(1.4, 1.3, 1.4), CFrame.new(0, 0.85, -2.5) * CFrame.Angles(math.rad(-14), 0, 0), spec.primaryColor, Enum.Material.Metal, nil)
-		addSubPart(model, chassis, "RearCargoRack", Enum.PartType.Block, Vector3.new(1.7, 0.35, 1.8), CFrame.new(0, 0.72, 2.2), Color3.fromHex("#373d45"), Enum.Material.Metal, nil)
-
-		-- Ruedas todoterreno gruesas
-		for _, zOff in ipairs({ -2.45, 2.35 }) do
+		for _, zOff in ipairs({ -2.55, 2.45 }) do
 			addSubPart(
 				model,
 				chassis,
 				if zOff < 0 then "FrontTire" else "RearTire",
 				Enum.PartType.Cylinder,
-				Vector3.new(0.85, 2.35, 2.35),
-				CFrame.new(0, -0.55, zOff),
-				Color3.fromHex("#1e2126"),
+				Vector3.new(0.95, 2.45, 2.45),
+				CFrame.new(0, -0.42, zOff),
+				Color3.fromHex("#1d2024"),
 				Enum.Material.Slate,
 				nil
 			)
 		end
 
-		-- Faro frontal cálido potente
-		local headlamp = addSubPart(model, chassis, "ArcticHeadlamp", Enum.PartType.Cylinder, Vector3.new(0.25, 0.75, 0.75), CFrame.new(0, 0.95, -3.22) * CFrame.Angles(0, math.rad(90), 0), Color3.fromHex("#ffd58a"), Enum.Material.Neon, nil)
+		local headlamp = addSubPart(model, chassis, "ArcticHeadlamp", Enum.PartType.Cylinder, Vector3.new(0.22, 0.72, 0.72), CFrame.new(0, 0.62, -3.35) * CFrame.Angles(0, math.rad(90), 0), Color3.fromHex("#e6c78e"), Enum.Material.Glass, 0.15)
 		local spot = Instance.new("SpotLight")
-		spot.Color = Color3.fromHex("#ffd58a")
-		spot.Brightness = 2.6
-		spot.Range = 56
-		spot.Angle = 52
+		spot.Color = Color3.fromHex("#ebd09e")
+		spot.Brightness = 1.15
+		spot.Range = 46
+		spot.Angle = 46
 		spot.Face = Enum.NormalId.Right
 		spot.Shadows = true
 		spot.Parent = headlamp
 
-		-- Emisor de nieve/sal en rueda trasera (controlado en velocidad por VehicleController)
-		local sprayPart = addSubPart(model, chassis, "SaltSprayAnchor", Enum.PartType.Block, Vector3.new(0.3, 0.3, 0.3), CFrame.new(0, -1.1, 2.8), spec.primaryColor, Enum.Material.SmoothPlastic, 1)
+		local sprayPart = addSubPart(model, chassis, "SaltSprayAnchor", Enum.PartType.Block, Vector3.new(0.3, 0.3, 0.3), CFrame.new(0, -1.2, 2.9), spec.primaryColor, Enum.Material.SmoothPlastic, 1)
 		local spray = Instance.new("ParticleEmitter")
 		spray.Name = "WheelSprayEmitter"
 		spray.Texture = "rbxasset://textures/particles/smoke_main.dds"
-		spray.Color = ColorSequence.new(Color3.fromHex("#ffffff"), Color3.fromHex("#cfe0e8"))
+		spray.Color = ColorSequence.new(Color3.fromHex("#e8eff2"), Color3.fromHex("#c5d6e0"))
 		spray.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.45),
-			NumberSequenceKeypoint.new(1, 1.85),
+			NumberSequenceKeypoint.new(0, 0.4),
+			NumberSequenceKeypoint.new(1, 1.65),
 		})
 		spray.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.3),
+			NumberSequenceKeypoint.new(0, 0.45),
 			NumberSequenceKeypoint.new(1, 1),
 		})
-		spray.Lifetime = NumberRange.new(0.45, 0.85)
-		spray.Speed = NumberRange.new(5, 11)
-		spray.SpreadAngle = Vector2.new(35, 25)
+		spray.Lifetime = NumberRange.new(0.4, 0.75)
+		spray.Speed = NumberRange.new(4, 9)
+		spray.SpreadAngle = Vector2.new(30, 20)
 		spray.Rate = 0
 		spray.Parent = sprayPart
 
 	elseif spec.archetype == "Submarine" then
-		-- Batiscafo / Deslizador Submarino Ágil (Mundo 4)
-		chassis.Size = Vector3.new(4.6, 3.8, 7.2)
-		chassis.Transparency = 1
-		seatAtt.Position = Vector3.new(0, 0.4, -0.35)
+		-- Batiscafo Submarino Esférico Limpio
+		addSubPart(model, chassis, "PressureHull", Enum.PartType.Ball, Vector3.new(4.8, 4.2, 6.6), CFrame.new(0, 0.1, 0.2), spec.primaryColor, Enum.Material.Metal, nil)
+		addSubPart(model, chassis, "ObservationDome", Enum.PartType.Ball, Vector3.new(3.8, 3.4, 3.8), CFrame.new(0, 0.25, -1.85), Color3.fromHex("#184e59"), Enum.Material.Glass, 0.28)
+		addSubPart(model, chassis, "DorsalFin", Enum.PartType.Block, Vector3.new(0.42, 1.5, 2.8), CFrame.new(0, 2.1, 1.3), spec.primaryColor, Enum.Material.Metal, nil)
 
-		addSubPart(model, chassis, "PressureHull", Enum.PartType.Ball, Vector3.new(4.8, 4.2, 6.6), CFrame.new(0, 0.15, 0.2), spec.primaryColor, Enum.Material.Metal, nil)
-		addSubPart(model, chassis, "ObservationDome", Enum.PartType.Ball, Vector3.new(3.9, 3.5, 3.9), CFrame.new(0, 0.35, -1.9), Color3.fromHex("#9ef7ff"), Enum.Material.Glass, 0.55)
-		addSubPart(model, chassis, "DorsalFin", Enum.PartType.Block, Vector3.new(0.45, 1.6, 2.8), CFrame.new(0, 2.2, 1.4), spec.primaryColor, Enum.Material.Metal, nil)
+		addSubPart(model, chassis, "PropellerShroud", Enum.PartType.Cylinder, Vector3.new(0.9, 2.0, 2.0), CFrame.new(0, 0.05, 3.6) * CFrame.Angles(0, math.rad(90), 0), Color3.fromHex("#253642"), Enum.Material.Metal, nil)
+		addSubPart(model, chassis, "PropellerRotor", Enum.PartType.Block, Vector3.new(1.7, 0.26, 0.22), CFrame.new(0, 0.05, 3.68), Color3.fromHex("#c99d4e"), Enum.Material.Metal, nil)
 
-		-- Hélice trasera de latón (animada en RenderStepped por nombre "PropellerRotor")
-		addSubPart(model, chassis, "PropellerShroud", Enum.PartType.Cylinder, Vector3.new(0.9, 2.1, 2.1), CFrame.new(0, 0.1, 3.65) * CFrame.Angles(0, math.rad(90), 0), Color3.fromHex("#283845"), Enum.Material.Metal, nil)
-		addSubPart(model, chassis, "PropellerRotor", Enum.PartType.Block, Vector3.new(1.75, 0.28, 0.22), CFrame.new(0, 0.1, 3.72), Color3.fromHex("#d9aa55"), Enum.Material.Metal, nil)
-
-		-- Burbujas de propulsión
-		local propAnchor = addSubPart(model, chassis, "BubbleExhaust", Enum.PartType.Block, Vector3.new(0.3, 0.3, 0.3), CFrame.new(0, 0.1, 4.0), spec.accentColor, Enum.Material.SmoothPlastic, 1)
+		local propAnchor = addSubPart(model, chassis, "BubbleExhaust", Enum.PartType.Block, Vector3.new(0.3, 0.3, 0.3), CFrame.new(0, 0.05, 3.95), spec.accentColor, Enum.Material.SmoothPlastic, 1)
 		local bubbles = Instance.new("ParticleEmitter")
 		bubbles.Name = "WheelSprayEmitter"
 		bubbles.Texture = "rbxasset://textures/particles/smoke_main.dds"
-		bubbles.Color = ColorSequence.new(Color3.fromHex("#b8fcff"), Color3.fromHex("#4ef7f0"))
+		bubbles.Color = ColorSequence.new(Color3.fromHex("#a6e8ed"), Color3.fromHex("#3ca8b0"))
 		bubbles.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.25),
-			NumberSequenceKeypoint.new(1, 0.85),
+			NumberSequenceKeypoint.new(0, 0.22),
+			NumberSequenceKeypoint.new(1, 0.72),
 		})
 		bubbles.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.25),
+			NumberSequenceKeypoint.new(0, 0.45),
 			NumberSequenceKeypoint.new(1, 1),
 		})
-		bubbles.Lifetime = NumberRange.new(0.7, 1.3)
-		bubbles.Speed = NumberRange.new(3, 8)
-		bubbles.Acceleration = Vector3.new(0, 7, 0)
+		bubbles.Lifetime = NumberRange.new(0.6, 1.2)
+		bubbles.Speed = NumberRange.new(2, 6)
+		bubbles.Acceleration = Vector3.new(0, 6, 0)
 		bubbles.Rate = 0
 		bubbles.Parent = propAnchor
 
-		-- Foco frontal volumétrico potente (SpotLight + Cono Beam)
-		local bowLamp = addSubPart(model, chassis, "AbyssSpotlight", Enum.PartType.Cylinder, Vector3.new(0.3, 0.9, 0.9), CFrame.new(0, -0.75, -3.5) * CFrame.Angles(0, math.rad(90), 0), Color3.fromHex("#fff1c2"), Enum.Material.Neon, nil)
+		local bowLamp = addSubPart(model, chassis, "AbyssSpotlight", Enum.PartType.Cylinder, Vector3.new(0.28, 0.85, 0.85), CFrame.new(0, -0.75, -3.45) * CFrame.Angles(0, math.rad(90), 0), Color3.fromHex("#e8cf9b"), Enum.Material.Glass, 0.18)
 		local spot = Instance.new("SpotLight")
-		spot.Color = Color3.fromHex("#ffe6a3")
-		spot.Brightness = 3.8
-		spot.Range = 60
-		spot.Angle = 56
+		spot.Color = Color3.fromHex("#ebd29d")
+		spot.Brightness = 1.45
+		spot.Range = 54
+		spot.Angle = 50
 		spot.Face = Enum.NormalId.Right
 		spot.Shadows = true
 		spot.Parent = bowLamp
 
-		local beamTarget = addSubPart(model, chassis, "SpotlightConeEnd", Enum.PartType.Block, Vector3.new(0.2, 0.2, 0.2), CFrame.new(0, -2.4, -36), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, 1)
+		local beamTarget = addSubPart(model, chassis, "SpotlightConeEnd", Enum.PartType.Block, Vector3.new(0.2, 0.2, 0.2), CFrame.new(0, -2.1, -34), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, 1)
 		local a0 = Instance.new("Attachment")
 		a0.Parent = bowLamp
 		local a1 = Instance.new("Attachment")
@@ -344,17 +332,17 @@ function VehicleCatalogBuilder.buildVehicleModel(worldConfig: Types.WorldConfig,
 		lightCone.Name = "VolumetricLightCone"
 		lightCone.Attachment0 = a0
 		lightCone.Attachment1 = a1
-		lightCone.Color = ColorSequence.new(Color3.fromHex("#ffe6a8"), Color3.fromHex("#4ef7f0"))
-		lightCone.Width0 = 0.85
-		lightCone.Width1 = 18.5
+		lightCone.Color = ColorSequence.new(Color3.fromHex("#e0c896"), Color3.fromHex("#1b6270"))
+		lightCone.Width0 = 0.8
+		lightCone.Width1 = 15.5
 		lightCone.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.62),
-			NumberSequenceKeypoint.new(0.6, 0.85),
+			NumberSequenceKeypoint.new(0, 0.78),
+			NumberSequenceKeypoint.new(0.65, 0.92),
 			NumberSequenceKeypoint.new(1, 1),
 		})
 		lightCone.FaceCamera = true
-		lightCone.LightEmission = 0.8
-		lightCone.LightInfluence = 0
+		lightCone.LightEmission = 0.22
+		lightCone.LightInfluence = 0.2
 		lightCone.Parent = bowLamp
 	end
 

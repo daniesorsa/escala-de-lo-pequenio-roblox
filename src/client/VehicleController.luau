@@ -1,8 +1,10 @@
 --!strict
 -- VehicleController.luau
--- Sistema completo de invocación diegética [E] (materialización en 0.35s con partículas/luz)
--- y 4 motores físicos reales con Constraints (Hover 4-raycast, Glider aerodinámico,
--- Arctic Moto con derrape sobre sal y Bathyscaphe hidrodinámico 3D).
+-- Manejo fluido, responsivo y natural inspirado en Sable y Outer Wilds:
+-- - Dirección guiada por cámara (WASD relativo a hacia dónde miras): pulsar W avanza hacia tu mirada
+--   girando e inclinándose con suavidad orgánica; A/D trazan curvas amplias sin brusquedad.
+-- - Vuelo/buceo 3D guiado por cabeceo de cámara en Planeadores (W2/W5/W8) y Batiscafo (W4), más Space/Ctrl.
+-- - Suspensión esférica anti-atascos sin rebotes bruscos ni fusión de personaje.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -37,16 +39,14 @@ local activeSprayEmitter: ParticleEmitter? = nil
 local mounted = false
 local busyToggling = false
 
--- Entradas analógicas/digitales de conducción alimentadas por InputContext
 local throttleInput = 0 -- -1..+1 (S..W)
-local steerInput = 0 -- -1..+1 (A..D, -1 izq, +1 der)
+local steerInput = 0 -- -1..+1 (A..D)
 local verticalInput = 0 -- -1..+1 (Ctrl/C..Space)
 local boostActive = false
 
--- Estado cinemático y dinámico suavizado
 local headingYaw = 0
-local planarVelocity = Vector3.zero
-local currentForwardSpeed = 0
+local currentVelXZ = Vector3.zero
+local currentVel3D = Vector3.zero
 local smoothedRollRad = 0
 local smoothedPitchRad = 0
 
@@ -54,18 +54,21 @@ local function expLerp(curr: number, target: number, rate: number, dt: number): 
 	return curr + (target - curr) * (1 - math.exp(-rate * dt))
 end
 
--- Efecto diegético de materialización luminosa en 0.35s al invocar el vehículo
+local function shortestAngleDelta(fromRad: number, toRad: number): number
+	return math.atan2(math.sin(toRad - fromRad), math.cos(toRad - fromRad))
+end
+
 local function playMaterializationEffect(model: Model, accentColor: Color3): ()
 	local chassis = model.PrimaryPart
 	if chassis ~= nil then
 		local flashPart = Instance.new("Part")
 		flashPart.Name = "VehicleMaterializePulse"
 		flashPart.Shape = Enum.PartType.Ball
-		flashPart.Size = Vector3.new(1.5, 1.5, 1.5)
+		flashPart.Size = Vector3.new(2, 2, 2)
 		flashPart.CFrame = chassis.CFrame
 		flashPart.Color = accentColor
-		flashPart.Material = Enum.Material.Neon
-		flashPart.Transparency = 0.2
+		flashPart.Material = Enum.Material.Glass
+		flashPart.Transparency = 0.45
 		flashPart.Anchored = true
 		flashPart.CanCollide = false
 		flashPart.CanQuery = false
@@ -73,7 +76,7 @@ local function playMaterializationEffect(model: Model, accentColor: Color3): ()
 		flashPart.Parent = Workspace
 
 		local tw = TweenService:Create(flashPart, TweenInfo.new(0.35, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-			Size = Vector3.new(12.5, 12.5, 12.5),
+			Size = Vector3.new(10.5, 10.5, 10.5),
 			Transparency = 1,
 		})
 		tw:Play()
@@ -83,10 +86,10 @@ local function playMaterializationEffect(model: Model, accentColor: Color3): ()
 	end
 
 	for _, desc in ipairs(model:GetDescendants()) do
-		if desc:IsA("BasePart") and desc.Transparency < 0.95 then
+		if desc:IsA("BasePart") and desc.Name ~= "Chassis" and desc.Transparency < 0.92 then
 			local finalTrans = desc.Transparency
-			desc.Transparency = math.min(0.92, finalTrans + 0.65)
-			TweenService:Create(desc, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			desc.Transparency = math.min(0.95, finalTrans + 0.6)
+			TweenService:Create(desc, TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 				Transparency = finalTrans,
 			}):Play()
 		end
@@ -117,8 +120,8 @@ local function clearLocalRefs(): ()
 	activeAlignOrient = nil
 	activeSprayEmitter = nil
 	mounted = false
-	planarVelocity = Vector3.zero
-	currentForwardSpeed = 0
+	currentVelXZ = Vector3.zero
+	currentVel3D = Vector3.zero
 	smoothedRollRad = 0
 	smoothedPitchRad = 0
 	CharacterController.setVehicleMounted(false)
@@ -136,14 +139,24 @@ function VehicleController.isMounted(): boolean
 end
 
 function VehicleController.isBoosting(): boolean
-	return mounted and boostActive and math.abs(currentForwardSpeed) > 12
+	local speed = if currentWorldConfig.vehicle.archetype == "Hover" or currentWorldConfig.vehicle.archetype == "Moto"
+		then currentVelXZ.Magnitude
+		else currentVel3D.Magnitude
+	return mounted and boostActive and speed > 14
 end
 
-function VehicleController.getSpeedRatio(): number
-	if not mounted or currentWorldConfig.vehicle.maxSpeed <= 0 then
+function VehicleController.getHeadingYaw(): number
+	return headingYaw
+end
+
+function VehicleController.getHorizontalSpeed(): number
+	if not mounted then
 		return 0
 	end
-	return math.clamp(math.abs(currentForwardSpeed) / currentWorldConfig.vehicle.boostSpeed, 0, 1)
+	if currentWorldConfig.vehicle.archetype == "Hover" or currentWorldConfig.vehicle.archetype == "Moto" then
+		return currentVelXZ.Magnitude
+	end
+	return Vector3.new(currentVel3D.X, 0, currentVel3D.Z).Magnitude
 end
 
 function VehicleController.setWorld(worldId: string): ()
@@ -216,8 +229,8 @@ function VehicleController.toggleMount(): (boolean, string)
 
 	local look = chassis.CFrame.LookVector
 	headingYaw = math.atan2(-look.X, -look.Z)
-	planarVelocity = Vector3.zero
-	currentForwardSpeed = if currentWorldConfig.vehicle.archetype == "Glider" then 24 else 0
+	currentVelXZ = Vector3.zero
+	currentVel3D = if currentWorldConfig.vehicle.archetype == "Glider" then (look * 22) else Vector3.zero
 
 	local arch = currentWorldConfig.vehicle.archetype
 	if arch == "Hover" or arch == "Moto" then
@@ -225,11 +238,11 @@ function VehicleController.toggleMount(): (boolean, string)
 		lv.PrimaryTangentAxis = Vector3.xAxis
 		lv.SecondaryTangentAxis = Vector3.zAxis
 		lv.PlaneVelocity = Vector2.zero
-		lv.MaxForce = chassis.AssemblyMass * 420
+		lv.MaxForce = chassis.AssemblyMass * 560
 	else
 		lv.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
-		lv.VectorVelocity = Vector3.zero
-		lv.MaxForce = chassis.AssemblyMass * 360
+		lv.VectorVelocity = currentVel3D
+		lv.MaxForce = chassis.AssemblyMass * 480
 	end
 
 	mounted = true
@@ -253,8 +266,9 @@ function VehicleController.init(): ()
 		local vf = activeVectorForce
 		local lv = activeLinearVel
 		local ao = activeAlignOrient
+		local cam = Workspace.CurrentCamera
 
-		if model == nil or model.Parent == nil or chassis == nil or chassis.Parent == nil or vf == nil or lv == nil or ao == nil then
+		if model == nil or model.Parent == nil or chassis == nil or chassis.Parent == nil or vf == nil or lv == nil or ao == nil or cam == nil then
 			clearLocalRefs()
 			return
 		end
@@ -264,7 +278,6 @@ function VehicleController.init(): ()
 		local mass = chassis.AssemblyMass
 		local topSpeed = if boostActive then spec.boostSpeed else spec.maxSpeed
 
-		-- Parámetros de raycast excluyendo personaje, vehículo activo y horizonte cliente
 		local rayParams = RaycastParams.new()
 		rayParams.FilterType = Enum.RaycastFilterType.Exclude
 		local filterList: { Instance } = { model }
@@ -278,36 +291,58 @@ function VehicleController.init(): ()
 		rayParams.FilterDescendantsInstances = filterList
 		rayParams.IgnoreWater = true
 
-		-- Giro suave de rumbo
-		headingYaw -= steerInput * spec.turnSpeed * clampedDt
-		local headingRot = CFrame.Angles(0, headingYaw, 0)
-		local forwardDir = headingRot.LookVector
-		local rightDir = headingRot.RightVector
+		-- Vectores de cámara proyectados al plano horizontal para conducción natural estilo Sable
+		local camLook = cam.CFrame.LookVector
+		local flatCamFwd = Vector3.new(camLook.X, 0, camLook.Z)
+		if flatCamFwd.Magnitude < 0.01 then
+			flatCamFwd = Vector3.new(0, 0, -1)
+		else
+			flatCamFwd = flatCamFwd.Unit
+		end
+		local flatCamRight = Vector3.new(-flatCamFwd.Z, 0, flatCamFwd.X)
 
-		if spec.archetype == "Hover" then
-			-- 1. HOVER / SKIMMER: 4 raycasts en las esquinas con resorte-amortiguador real
-			local cornerOffsets = {
-				Vector3.new(-1.4, 0, -2.8),
-				Vector3.new(1.4, 0, -2.8),
-				Vector3.new(-1.4, 0, 2.8),
-				Vector3.new(1.4, 0, 2.8),
+		-- Vector de intención 2D en espacio mundo a partir de WASD + Cámara
+		local inputMag = math.clamp(Vector2.new(steerInput, throttleInput).Magnitude, 0, 1)
+		local wishWorldDir = (flatCamFwd * throttleInput) + (flatCamRight * steerInput)
+		local yawDelta = 0
+
+		if wishWorldDir.Magnitude > 0.08 then
+			local unitWish = wishWorldDir.Unit
+			local desiredYaw = math.atan2(-unitWish.X, -unitWish.Z)
+			yawDelta = shortestAngleDelta(headingYaw, desiredYaw)
+			local maxStep = spec.turnSpeed * clampedDt * 1.45
+			headingYaw += math.clamp(yawDelta, -maxStep, maxStep)
+		end
+
+		local headingRot = CFrame.Angles(0, headingYaw, 0)
+		local vehicleFwd = headingRot.LookVector
+		local vehicleRight = headingRot.RightVector
+
+		if spec.archetype == "Hover" or spec.archetype == "Moto" then
+			-- 1. HOVER & ARCTIC MOTO: Suspensión suave con 5 puntos de muestreo y seguimiento orgánico
+			local sampleOffsets = {
+				Vector3.zero,
+				Vector3.new(-1.2, 0, -2.5),
+				Vector3.new(1.2, 0, -2.5),
+				Vector3.new(-1.2, 0, 2.5),
+				Vector3.new(1.2, 0, 2.5),
 			}
-			local rayRange = spec.hoverHeight * 2.8
+			local rayRange = spec.hoverHeight * 2.6
 			local hitCount = 0
 			local sumDist = 0
 			local frontDist = spec.hoverHeight
 			local rearDist = spec.hoverHeight
 
-			for idx, localCorner in ipairs(cornerOffsets) do
-				local worldOrigin = chassis.CFrame:PointToWorldSpace(localCorner)
+			for idx, localSample in ipairs(sampleOffsets) do
+				local worldOrigin = (CFrame.new(chassis.Position) * headingRot):PointToWorldSpace(localSample)
 				local hit = Workspace:Raycast(worldOrigin, Vector3.new(0, -rayRange, 0), rayParams)
 				if hit ~= nil then
 					local d = (worldOrigin - hit.Position).Magnitude
 					hitCount += 1
 					sumDist += d
-					if idx <= 2 then
+					if idx == 2 or idx == 3 then
 						frontDist = (frontDist + d) * 0.5
-					else
+					elseif idx == 4 or idx == 5 then
 						rearDist = (rearDist + d) * 0.5
 					end
 				end
@@ -317,136 +352,118 @@ function VehicleController.init(): ()
 				local avgDist = sumDist / hitCount
 				local compression = spec.hoverHeight - avgDist
 				local velY = chassis.AssemblyLinearVelocity.Y
-				local springAccel = (compression * 72) - (velY * 15)
-				local totalUpAccel = Workspace.Gravity + math.clamp(springAccel, -Workspace.Gravity * 0.85, Workspace.Gravity * 2.5)
+				local springAccel = (compression * 64) - (velY * 16)
+				local totalUpAccel = Workspace.Gravity + math.clamp(springAccel, -Workspace.Gravity * 0.75, Workspace.Gravity * 2.4)
 				vf.Force = Vector3.new(0, mass * totalUpAccel, 0)
 			else
-				-- En caída libre respeta la gravedad propia del mundo
 				vf.Force = Vector3.new(0, mass * Workspace.Gravity * (1 - currentWorldConfig.gravityScale), 0)
 			end
 
-			local targetSpeed = throttleInput * topSpeed
-			currentForwardSpeed = expLerp(currentForwardSpeed, targetSpeed, if math.abs(throttleInput) > 0.05 then 4.8 else 2.6, clampedDt)
-			planarVelocity = planarVelocity:Lerp(forwardDir * currentForwardSpeed, 1 - math.exp(-7.5 * clampedDt))
+			local targetVel = if inputMag > 0.06 then (vehicleFwd * (topSpeed * inputMag)) else Vector3.zero
 
-			lv.MaxForce = mass * 450
-			lv.PlaneVelocity = Vector2.new(planarVelocity.X, planarVelocity.Z)
+			if spec.archetype == "Moto" then
+				-- En el salar ártico: tracción longitudinal firme + derrape lateral sedoso y controlable
+				local fwdSpeed = expLerp(currentVelXZ:Dot(vehicleFwd), targetVel:Dot(vehicleFwd), if inputMag > 0.06 then 5.8 else 3.2, clampedDt)
+				local latSlip = currentVelXZ:Dot(vehicleRight) * math.exp(-3.4 * clampedDt)
+				currentVelXZ = (vehicleFwd * fwdSpeed) + (vehicleRight * latSlip)
+			else
+				-- En Aeromoto: respuesta ágil y fluida sin patinaje excesivo
+				local accelRate = if inputMag > 0.06 then 6.8 else 4.2
+				currentVelXZ = currentVelXZ:Lerp(targetVel, 1 - math.exp(-accelRate * clampedDt))
+			end
 
-			local slopePitch = math.clamp((rearDist - frontDist) * 0.16, -0.32, 0.32)
-			local targetRoll = -steerInput * math.clamp(math.abs(currentForwardSpeed) / spec.maxSpeed, 0.2, 1) * math.rad(21)
-			smoothedRollRad = expLerp(smoothedRollRad, targetRoll, 8, clampedDt)
-			smoothedPitchRad = expLerp(smoothedPitchRad, slopePitch, 7, clampedDt)
+			lv.MaxForce = mass * 560
+			lv.PlaneVelocity = Vector2.new(currentVelXZ.X, currentVelXZ.Z)
+
+			local speedNorm = math.clamp(currentVelXZ.Magnitude / spec.maxSpeed, 0, 1)
+			local maxBankDeg = if spec.archetype == "Moto" then 30 else 22
+			local targetRoll = math.clamp(yawDelta * 0.9, -1, 1) * speedNorm * math.rad(maxBankDeg)
+			local slopePitch = math.clamp((rearDist - frontDist) * 0.14, -0.28, 0.28)
+
+			smoothedRollRad = expLerp(smoothedRollRad, targetRoll, 9, clampedDt)
+			smoothedPitchRad = expLerp(smoothedPitchRad, slopePitch, 7.5, clampedDt)
 			ao.CFrame = CFrame.new(chassis.Position) * CFrame.fromEulerAnglesYXZ(smoothedPitchRad, headingYaw, smoothedRollRad)
 
-		elseif spec.archetype == "Moto" then
-			-- 2. ARCTIC MOTO: Suspensión de 2 ejes + derrape controlado de baja fricción sobre la sal + inclinación pronunciada
-			local axleOffsets = { Vector3.new(0, 0, -2.45), Vector3.new(0, 0, 2.35) }
-			local rayRange = spec.hoverHeight * 2.8
-			local hitCount = 0
-			local sumDist = 0
-
-			for _, axle in ipairs(axleOffsets) do
-				local worldOrigin = chassis.CFrame:PointToWorldSpace(axle)
-				local hit = Workspace:Raycast(worldOrigin, Vector3.new(0, -rayRange, 0), rayParams)
-				if hit ~= nil then
-					hitCount += 1
-					sumDist += (worldOrigin - hit.Position).Magnitude
-				end
-			end
-
-			if hitCount > 0 then
-				local avgDist = sumDist / hitCount
-				local compression = spec.hoverHeight - avgDist
-				local velY = chassis.AssemblyLinearVelocity.Y
-				local springAccel = (compression * 82) - (velY * 16)
-				vf.Force = Vector3.new(0, mass * (Workspace.Gravity + math.clamp(springAccel, -Workspace.Gravity * 0.9, Workspace.Gravity * 2.8)), 0)
-			else
-				vf.Force = Vector3.new(0, mass * Workspace.Gravity * (1 - currentWorldConfig.gravityScale), 0)
-			end
-
-			local targetSpeed = throttleInput * topSpeed
-			currentForwardSpeed = expLerp(currentForwardSpeed, targetSpeed, if math.abs(throttleInput) > 0.05 then 5.2 else 1.8, clampedDt)
-
-			-- Descomposición longitudinal + derrape lateral de baja fricción sobre el salar
-			local lateralSlip = rightDir * planarVelocity:Dot(rightDir)
-			local retainedSlip = lateralSlip * math.exp(-2.8 * clampedDt)
-			planarVelocity = (forwardDir * currentForwardSpeed) + retainedSlip
-
-			lv.MaxForce = mass * 480
-			lv.PlaneVelocity = Vector2.new(planarVelocity.X, planarVelocity.Z)
-
-			local speedNorm = math.clamp(planarVelocity.Magnitude / spec.maxSpeed, 0, 1)
-			local targetRoll = -steerInput * speedNorm * math.rad(33)
-			smoothedRollRad = expLerp(smoothedRollRad, targetRoll, 9, clampedDt)
-			ao.CFrame = CFrame.new(chassis.Position) * CFrame.fromEulerAnglesYXZ(0, headingYaw, smoothedRollRad)
-
 			if activeSprayEmitter ~= nil then
-				local driftFactor = math.abs(retainedSlip.Magnitude)
-				activeSprayEmitter.Rate = if hitCount > 0 and planarVelocity.Magnitude > 6
-					then math.clamp(planarVelocity.Magnitude * 0.45 + driftFactor * 1.4, 8, 48)
+				activeSprayEmitter.Rate = if hitCount > 0 and currentVelXZ.Magnitude > 8
+					then math.clamp(currentVelXZ.Magnitude * 0.42, 6, 34)
 					else 0
 			end
 
 		elseif spec.archetype == "Glider" then
-			-- 3. GLIDERS (W2 Planeador Orbital, W5 Ala Delta Mecánica con Térmicas, W8 Planeador Delta)
-			vf.Force = Vector3.new(0, mass * Workspace.Gravity, 0) -- Sustentación total gestionada en VectorVelocity
+			-- 2. GLIDER: Planeo intuitivo hacia la dirección y elevación de la cámara + freno suave al soltar
+			vf.Force = Vector3.new(0, mass * Workspace.Gravity, 0)
 
-			local minCruise = if throttleInput < -0.2 then 12 else 28
-			local desiredAirspeed = if throttleInput >= 0
-				then minCruise + (topSpeed - minCruise) * math.max(throttleInput, if boostActive then 1 else 0.35)
-				else minCruise
-			currentForwardSpeed = expLerp(currentForwardSpeed, desiredAirspeed, 3.4, clampedDt)
+			local targetAirspeed = if inputMag > 0.06
+				then (24 + (topSpeed - 24) * inputMag)
+				else 16 -- Planeo contemplativo lento si sueltas controles en el aire
 
-			local liftRatio = math.clamp(currentForwardSpeed / spec.maxSpeed, 0, 1.2)
-			local naturalSink = -5.2 * currentWorldConfig.gravityScale * (1.25 - 0.55 * liftRatio)
-			local climbRate = naturalSink + (verticalInput * 18)
+			local horizSpeed = Vector3.new(currentVel3D.X, 0, currentVel3D.Z).Magnitude
+			local nextHorizSpeed = expLerp(horizSpeed, targetAirspeed, 4.2, clampedDt)
+
+			-- Cabeceo natural guiado por la mirada vertical al avanzar + botones explícitos Space / Ctrl
+			local camPitchLift = if throttleInput > 0.1 then (camLook.Y * 26) else 0
+			local naturalSink = -3.4 * currentWorldConfig.gravityScale
+			local desiredClimb = naturalSink + camPitchLift + (verticalInput * 20)
 
 			if checkInsideThermalColumn(chassis.Position) then
-				climbRate += 28
+				desiredClimb += 28
 			end
 
-			-- Colchón de efecto suelo para no estrellarse contra las dunas
-			local groundHit = Workspace:Raycast(chassis.Position, Vector3.new(0, -(spec.hoverHeight + 2.5), 0), rayParams)
+			-- Efecto suelo protector sobre dunas y terrazas
+			local groundHit = Workspace:Raycast(chassis.Position, Vector3.new(0, -(spec.hoverHeight + 3.0), 0), rayParams)
 			if groundHit ~= nil then
 				local d = (chassis.Position - groundHit.Position).Magnitude
-				if d < spec.hoverHeight and climbRate < 0 then
-					climbRate = (spec.hoverHeight - d) * 6.5
+				if d < spec.hoverHeight and desiredClimb < 0 then
+					desiredClimb = (spec.hoverHeight - d) * 7.0
+					if inputMag < 0.06 then
+						-- Si suelta controles cerca del suelo, aterriza/frena suavemente en estacionario
+						nextHorizSpeed = expLerp(nextHorizSpeed, 0, 5.0, clampedDt)
+					end
 				end
 			end
 
-			local vel3D = (forwardDir * currentForwardSpeed) + Vector3.new(0, climbRate, 0)
-			lv.MaxForce = mass * 380
-			lv.VectorVelocity = vel3D
+			local desiredVel3D = (vehicleFwd * nextHorizSpeed) + Vector3.new(0, desiredClimb, 0)
+			currentVel3D = currentVel3D:Lerp(desiredVel3D, 1 - math.exp(-5.5 * clampedDt))
 
-			local targetRoll = -steerInput * math.rad(30)
-			local targetPitch = math.clamp(climbRate / 38, -0.42, 0.42)
-			smoothedRollRad = expLerp(smoothedRollRad, targetRoll, 7, clampedDt)
-			smoothedPitchRad = expLerp(smoothedPitchRad, targetPitch, 5.5, clampedDt)
+			lv.MaxForce = mass * 480
+			lv.VectorVelocity = currentVel3D
+
+			local targetRoll = math.clamp(yawDelta * 0.95, -1, 1) * math.rad(28)
+			local targetPitch = math.clamp(currentVel3D.Y / 42, -0.40, 0.40)
+			smoothedRollRad = expLerp(smoothedRollRad, targetRoll, 7.5, clampedDt)
+			smoothedPitchRad = expLerp(smoothedPitchRad, targetPitch, 6.0, clampedDt)
 			ao.CFrame = CFrame.new(chassis.Position) * CFrame.fromEulerAnglesYXZ(smoothedPitchRad, headingYaw, smoothedRollRad)
 
 		elseif spec.archetype == "Submarine" then
-			-- 4. BATHYSCAPHE (Mundo 4): Empuje omnidireccional 3D + amortiguación hidrodinámica + flotabilidad neutra
+			-- 3. BATHYSCAPHE: Buceo 3D hacia donde apuntas con la cámara + flotación estacionaria estable al parar
 			vf.Force = Vector3.new(0, mass * Workspace.Gravity, 0)
 
-			local targetFwd = throttleInput * topSpeed
-			currentForwardSpeed = expLerp(currentForwardSpeed, targetFwd, 3.6, clampedDt)
-			local verticalVel = expLerp(chassis.AssemblyLinearVelocity.Y, verticalInput * 24, 4.5, clampedDt)
+			local desiredVel = Vector3.zero
+			if inputMag > 0.06 then
+				-- Si pulsas W en el abismo, nadas en la dirección 3D completa de la cámara
+				local swimDir3D = (cam.CFrame.LookVector * throttleInput) + (flatCamRight * steerInput)
+				if swimDir3D.Magnitude > 0.05 then
+					desiredVel = swimDir3D.Unit * (topSpeed * inputMag)
+				end
+			end
+			desiredVel += Vector3.new(0, verticalInput * 24, 0)
 
-			local targetPitch = math.clamp(verticalVel / 48, -0.34, 0.34) - (throttleInput * 0.05)
-			local targetRoll = -steerInput * math.rad(16)
-			smoothedPitchRad = expLerp(smoothedPitchRad, targetPitch, 5.5, clampedDt)
-			smoothedRollRad = expLerp(smoothedRollRad, targetRoll, 6.5, clampedDt)
+			local dampingRate = if desiredVel.Magnitude > 0.5 then 5.2 else 4.0
+			currentVel3D = currentVel3D:Lerp(desiredVel, 1 - math.exp(-dampingRate * clampedDt))
 
-			local orientRot = CFrame.fromEulerAnglesYXZ(smoothedPitchRad, headingYaw, smoothedRollRad)
-			local swimVel = (orientRot.LookVector * currentForwardSpeed) + Vector3.new(0, verticalVel, 0)
+			lv.MaxForce = mass * 520
+			lv.VectorVelocity = currentVel3D
 
-			lv.MaxForce = mass * 420
-			lv.VectorVelocity = swimVel
-			ao.CFrame = CFrame.new(chassis.Position) * orientRot
+			local targetPitch = math.clamp(currentVel3D.Y / 52, -0.35, 0.35)
+			local targetRoll = math.clamp(yawDelta * 0.7, -1, 1) * math.rad(14)
+			smoothedPitchRad = expLerp(smoothedPitchRad, targetPitch, 6.0, clampedDt)
+			smoothedRollRad = expLerp(smoothedRollRad, targetRoll, 7.0, clampedDt)
+			ao.CFrame = CFrame.new(chassis.Position) * CFrame.fromEulerAnglesYXZ(smoothedPitchRad, headingYaw, smoothedRollRad)
 
 			if activeSprayEmitter ~= nil then
-				local totalSpeed = swimVel.Magnitude
-				activeSprayEmitter.Rate = if totalSpeed > 3 then math.clamp(totalSpeed * 0.55, 6, 36) else 2
+				local totalSpeed = currentVel3D.Magnitude
+				activeSprayEmitter.Rate = if totalSpeed > 3 then math.clamp(totalSpeed * 0.45, 5, 28) else 1
 			end
 		end
 	end)

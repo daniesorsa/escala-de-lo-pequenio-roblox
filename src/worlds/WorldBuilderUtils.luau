@@ -33,6 +33,36 @@ WorldBuilderUtils.ROTATING_DISH_TAG = "EscalaRotatingDish"
 WorldBuilderUtils.SLOW_BEACON_TAG = "EscalaSlowBeacon"
 WorldBuilderUtils.SONAR_SILHOUETTE_TAG = "EscalaSonarSilhouette"
 WorldBuilderUtils.THERMAL_COLUMN_TAG = "EscalaThermalColumn"
+WorldBuilderUtils.LANDMARK_ZONE_TAG = "EscalaLandmarkZone"
+
+-- Registra un punto de interés / micro-región explorable que susurra su nombre al llegar por curiosidad.
+function WorldBuilderUtils.registerLandmarkZone(
+	parent: Instance,
+	zoneId: string,
+	zoneTitle: string,
+	zonePoem: string,
+	centerPos: Vector3,
+	radius: number
+): Part
+	local marker = Instance.new("Part")
+	marker.Name = "LandmarkZone_" .. zoneId
+	marker.Shape = Enum.PartType.Ball
+	marker.Size = Vector3.new(2, 2, 2)
+	marker.CFrame = CFrame.new(centerPos)
+	marker.Transparency = 1
+	marker.Anchored = true
+	marker.CanCollide = false
+	marker.CanQuery = false
+	marker.CanTouch = false
+	marker.CastShadow = false
+	marker:SetAttribute("ZoneId", zoneId)
+	marker:SetAttribute("ZoneTitle", zoneTitle)
+	marker:SetAttribute("ZonePoem", zonePoem)
+	marker:SetAttribute("ZoneRadius", radius)
+	CollectionService:AddTag(marker, WorldBuilderUtils.LANDMARK_ZONE_TAG)
+	marker.Parent = parent
+	return marker
+end
 
 function WorldBuilderUtils.makePart(spec: PartSpec): Part
 	local p = Instance.new("Part")
@@ -147,16 +177,17 @@ function WorldBuilderUtils.buildWarmLanternPost(
 
 	local bulb = WorldBuilderUtils.makePart({
 		name = "Bulb",
-		size = Vector3.new(0.65, 0.85, 0.65),
+		size = Vector3.new(0.62, 0.82, 0.62),
 		cframe = baseCFrame * CFrame.new(0, 6.3, -0.95),
 		color = glowColor,
-		material = Enum.Material.Neon,
+		material = Enum.Material.Glass,
+		transparency = 0.18,
 		canCollide = false,
 		castShadow = false,
 		parent = lantern,
 	})
 
-	WorldBuilderUtils.addPointLight(bulb, glowColor, 1.85, 28, true)
+	WorldBuilderUtils.addPointLight(bulb, glowColor, 0.62, 22, true)
 
 	lantern.Parent = parent
 	return lantern
@@ -260,18 +291,20 @@ function WorldBuilderUtils.buildHarborCabin(
 		parent = cabin,
 	})
 
-	-- Ventanas ámbar encendidas (frontal y lateral)
+	-- Ventanas ámbar cálidas de vidrio esmerilado (sin Neon sobreexpuesto)
 	local frontWin = WorldBuilderUtils.makePart({
 		name = "FrontAmberWindow",
 		size = Vector3.new(5.6, 3.1, 0.35),
 		cframe = cabinCFrame * CFrame.new(-2.2, 5.8, -5.7),
 		color = windowGlowColor,
-		material = Enum.Material.Neon,
+		material = Enum.Material.Glass,
+		transparency = 0.15,
+		reflectance = 0.08,
 		canCollide = false,
 		castShadow = false,
 		parent = cabin,
 	})
-	WorldBuilderUtils.addPointLight(frontWin, windowGlowColor, 1.6, 26, true)
+	WorldBuilderUtils.addPointLight(frontWin, windowGlowColor, 0.68, 20, true)
 
 	WorldBuilderUtils.makePart({
 		name = "WindowMullionV",
@@ -283,16 +316,19 @@ function WorldBuilderUtils.buildHarborCabin(
 		parent = cabin,
 	})
 
-	WorldBuilderUtils.makePart({
+	local sideWin = WorldBuilderUtils.makePart({
 		name = "SideAmberWindow",
 		size = Vector3.new(0.35, 2.8, 4.4),
 		cframe = cabinCFrame * CFrame.new(7.2, 5.8, 0),
 		color = windowGlowColor,
-		material = Enum.Material.Neon,
+		material = Enum.Material.Glass,
+		transparency = 0.15,
+		reflectance = 0.08,
 		canCollide = false,
 		castShadow = false,
 		parent = cabin,
 	})
+	WorldBuilderUtils.addPointLight(sideWin, windowGlowColor, 0.45, 16, false)
 
 	-- Puerta a escala humana (~7 studs)
 	WorldBuilderUtils.makePart({
@@ -317,16 +353,16 @@ function WorldBuilderUtils.buildHarborCabin(
 
 	local mastBeacon = WorldBuilderUtils.makePart({
 		name = "MastBeacon",
-		size = Vector3.new(0.45, 0.45, 0.45),
+		size = Vector3.new(0.42, 0.42, 0.42),
 		shape = Enum.PartType.Ball,
 		cframe = cabinCFrame * CFrame.new(-5.2, 20.1, 3.2),
-		color = Color3.fromHex("#ff5938"),
-		material = Enum.Material.Neon,
+		color = Color3.fromHex("#b8432c"),
+		material = Enum.Material.SmoothPlastic,
 		canCollide = false,
 		castShadow = false,
 		parent = cabin,
 	})
-	WorldBuilderUtils.addPointLight(mastBeacon, Color3.fromHex("#ff5938"), 1.1, 14, false)
+	WorldBuilderUtils.addPointLight(mastBeacon, Color3.fromHex("#d45338"), 0.45, 9, false)
 
 	cabin.Parent = parent
 	return cabin
@@ -440,7 +476,7 @@ function WorldBuilderUtils.buildSpiceJarObject(worldConfig: Types.WorldConfig, t
 	end
 
 	-- Luz íntima sutil para destacar el cristal en el primer plano con DepthOfField
-	WorldBuilderUtils.addPointLight(glassBody, Color3.fromHex("#ffd699"), 0.85, 9, false)
+	WorldBuilderUtils.addPointLight(glassBody, Color3.fromHex("#ffd699"), 0.38, 7, false)
 
 	WorldBuilderUtils.registerSmallObjectModel(worldConfig, model, spiceCore, parent)
 	return model, spiceCore
@@ -515,7 +551,7 @@ function WorldBuilderUtils.buildWornSpoonObject(worldConfig: Types.WorldConfig, 
 		parent = model,
 	})
 
-	WorldBuilderUtils.addPointLight(spoonBowl, Color3.fromHex("#ffd68a"), 0.85, 9, false)
+	WorldBuilderUtils.addPointLight(spoonBowl, Color3.fromHex("#ffd68a"), 0.38, 7, false)
 	WorldBuilderUtils.registerSmallObjectModel(worldConfig, model, spoonBowl, parent)
 	return model, spoonBowl
 end
@@ -568,13 +604,14 @@ function WorldBuilderUtils.buildTabletopRadioObject(worldConfig: Types.WorldConf
 		name = "AmberFrequencyDial",
 		size = Vector3.new(0.48, 0.24, 0.07),
 		cframe = radioBody.CFrame * CFrame.new(0.36, 0.14, 0.34),
-		color = Color3.fromHex("#ffb85c"),
-		material = Enum.Material.Neon,
+		color = Color3.fromHex("#e0a152"),
+		material = Enum.Material.Glass,
+		transparency = 0.15,
 		canCollide = false,
 		castShadow = false,
 		parent = model,
 	})
-	WorldBuilderUtils.addPointLight(dialGlow, Color3.fromHex("#ffb85c"), 0.85, 10, false)
+	WorldBuilderUtils.addPointLight(dialGlow, Color3.fromHex("#ffb85c"), 0.42, 7, false)
 
 	-- Aguja roja fina dentro del dial
 	WorldBuilderUtils.makePart({
@@ -676,15 +713,15 @@ function WorldBuilderUtils.buildClearWaterGlassObject(worldConfig: Types.WorldCo
 		shape = Enum.PartType.Cylinder,
 		size = Vector3.new(0.03, 0.63, 0.63),
 		cframe = tableSurfaceCFrame * CFrame.new(0, 0.95, 0) * CFrame.Angles(0, 0, math.rad(90)),
-		color = Color3.fromHex("#e8fdff"),
-		material = Enum.Material.Neon,
-		transparency = 0.45,
+		color = Color3.fromHex("#d2f4fa"),
+		material = Enum.Material.Glass,
+		transparency = 0.35,
 		canCollide = false,
 		castShadow = false,
 		parent = model,
 	})
 
-	WorldBuilderUtils.addPointLight(tumbler, Color3.fromHex("#bfefff"), 0.95, 11, false)
+	WorldBuilderUtils.addPointLight(tumbler, Color3.fromHex("#bfefff"), 0.42, 8, false)
 	WorldBuilderUtils.registerSmallObjectModel(worldConfig, model, waterCore, parent)
 	return model, waterCore
 end
@@ -719,9 +756,10 @@ function WorldBuilderUtils.buildUtilityTruck(parent: Instance, baseCFrame: CFram
 		name = "CabWindshield",
 		size = Vector3.new(6.4, 2.1, 0.25),
 		cframe = baseCFrame * CFrame.new(0, 5.7, -8.45),
-		color = Color3.fromHex("#ffbe6b"),
-		material = Enum.Material.Neon,
-		transparency = 0.25,
+		color = Color3.fromHex("#b89568"),
+		material = Enum.Material.Glass,
+		transparency = 0.32,
+		reflectance = 0.12,
 		canCollide = false,
 		parent = truck,
 	})
@@ -758,18 +796,19 @@ function WorldBuilderUtils.buildUtilityTruck(parent: Instance, baseCFrame: CFram
 			shape = Enum.PartType.Cylinder,
 			size = Vector3.new(0.25, 0.85, 0.85),
 			cframe = baseCFrame * CFrame.new(sx, 3.1, -8.55) * CFrame.Angles(0, math.rad(90), 0),
-			color = Color3.fromHex("#ffe1a6"),
-			material = Enum.Material.Neon,
+			color = Color3.fromHex("#ebcfa0"),
+			material = Enum.Material.Glass,
+			transparency = 0.15,
 			canCollide = false,
 			castShadow = false,
 			parent = truck,
 		})
-		WorldBuilderUtils.addSpotLight(hl, Color3.fromHex("#ffd996"), 2.4, 48, 46, Enum.NormalId.Right)
+		WorldBuilderUtils.addSpotLight(hl, Color3.fromHex("#ffd996"), 1.05, 38, 42, Enum.NormalId.Right)
 
 		local target = WorldBuilderUtils.makePart({
 			name = "HeadlightConeEnd",
 			size = Vector3.new(0.2, 0.2, 0.2),
-			cframe = baseCFrame * CFrame.new(sx * 1.3, 0.6, -34),
+			cframe = baseCFrame * CFrame.new(sx * 1.3, 0.6, -28),
 			color = Color3.new(1, 1, 1),
 			transparency = 1,
 			canCollide = false,
@@ -784,16 +823,16 @@ function WorldBuilderUtils.buildUtilityTruck(parent: Instance, baseCFrame: CFram
 		local cone = Instance.new("Beam")
 		cone.Attachment0 = a0
 		cone.Attachment1 = a1
-		cone.Color = ColorSequence.new(Color3.fromHex("#ffe3ad"))
-		cone.Width0 = 0.8
-		cone.Width1 = 9.5
+		cone.Color = ColorSequence.new(Color3.fromHex("#e8cfa2"))
+		cone.Width0 = 0.7
+		cone.Width1 = 7.5
 		cone.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.68),
+			NumberSequenceKeypoint.new(0, 0.84),
 			NumberSequenceKeypoint.new(1, 1),
 		})
 		cone.FaceCamera = true
-		cone.LightEmission = 0.8
-		cone.LightInfluence = 0
+		cone.LightEmission = 0.25
+		cone.LightInfluence = 0.3
 		cone.Parent = hl
 	end
 
@@ -843,7 +882,7 @@ function WorldBuilderUtils.buildUnderwaterHabitat(parent: Instance, baseCFrame: 
 	end
 
 	-- 4 Ojos de buey cálidos en ámbar intenso (#ff9d2e)
-	local amberColor = Color3.fromHex("#ff9d2e")
+	local amberColor = Color3.fromHex("#d98b38")
 	for i = 0, 3 do
 		local ang = math.rad(i * 90)
 		local px = math.cos(ang) * 9.1
@@ -851,34 +890,36 @@ function WorldBuilderUtils.buildUnderwaterHabitat(parent: Instance, baseCFrame: 
 		local port = WorldBuilderUtils.makePart({
 			name = "AmberPorthole_" .. tostring(i),
 			shape = Enum.PartType.Ball,
-			size = Vector3.new(2.6, 2.6, 2.6),
+			size = Vector3.new(2.4, 2.4, 2.4),
 			cframe = baseCFrame * CFrame.new(px, 9.8, pz),
 			color = amberColor,
-			material = Enum.Material.Neon,
+			material = Enum.Material.Glass,
+			transparency = 0.16,
 			canCollide = false,
 			castShadow = false,
 			parent = hab,
 		})
-		WorldBuilderUtils.addPointLight(port, amberColor, 1.8, 34, true)
+		WorldBuilderUtils.addPointLight(port, amberColor, 0.72, 24, true)
 	end
 
-	-- Foco exterior volumétrico cortando la penumbra abisal
+	-- Foco exterior volumétrico suave cortando la penumbra abisal
 	local flood = WorldBuilderUtils.makePart({
 		name = "ExteriorFloodLamp",
 		size = Vector3.new(1.4, 0.9, 0.9),
 		cframe = baseCFrame * CFrame.new(0, 14.2, -9.2),
-		color = Color3.fromHex("#ffd180"),
-		material = Enum.Material.Neon,
+		color = Color3.fromHex("#e0b875"),
+		material = Enum.Material.Glass,
+		transparency = 0.15,
 		canCollide = false,
 		castShadow = false,
 		parent = hab,
 	})
-	WorldBuilderUtils.addSpotLight(flood, Color3.fromHex("#ffc66b"), 3.2, 58, 52, Enum.NormalId.Front)
+	WorldBuilderUtils.addSpotLight(flood, Color3.fromHex("#e8b96b"), 1.35, 48, 48, Enum.NormalId.Front)
 
 	local coneEnd = WorldBuilderUtils.makePart({
 		name = "FloodConeTarget",
 		size = Vector3.new(0.2, 0.2, 0.2),
-		cframe = baseCFrame * CFrame.new(0, 1.5, -46),
+		cframe = baseCFrame * CFrame.new(0, 1.5, -42),
 		color = Color3.new(1, 1, 1),
 		transparency = 1,
 		canCollide = false,
@@ -893,17 +934,17 @@ function WorldBuilderUtils.buildUnderwaterHabitat(parent: Instance, baseCFrame: 
 	local cone = Instance.new("Beam")
 	cone.Attachment0 = a0
 	cone.Attachment1 = a1
-	cone.Color = ColorSequence.new(Color3.fromHex("#ffc978"), Color3.fromHex("#18697a"))
-	cone.Width0 = 1.4
-	cone.Width1 = 22.0
+	cone.Color = ColorSequence.new(Color3.fromHex("#e3b974"), Color3.fromHex("#165969"))
+	cone.Width0 = 1.3
+	cone.Width1 = 18.0
 	cone.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.58),
-		NumberSequenceKeypoint.new(0.7, 0.85),
+		NumberSequenceKeypoint.new(0, 0.78),
+		NumberSequenceKeypoint.new(0.7, 0.92),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	cone.FaceCamera = true
-	cone.LightEmission = 0.85
-	cone.LightInfluence = 0
+	cone.LightEmission = 0.28
+	cone.LightInfluence = 0.25
 	cone.Parent = flood
 
 	hab.Parent = parent

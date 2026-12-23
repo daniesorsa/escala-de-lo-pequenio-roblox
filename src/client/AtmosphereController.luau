@@ -185,7 +185,7 @@ local function rebuildClientHorizonRig(worldConfig: Types.WorldConfig): ()
 		local planet = addHorizonPart("ColossalHorizonPlanet", Vector3.new(1280, 1280, 1280), Vector3.new(-720, 820, -2150), 0, Color3.fromHex("#9c6544"), Enum.Material.SmoothPlastic, 0.08)
 		planet.Shape = Enum.PartType.Ball
 
-		local ringOuter = addHorizonPart("PlanetaryRingOuter", Vector3.new(18, 2040, 2040), Vector3.new(-720, 820, -2150), 0, Color3.fromHex("#d9a745"), Enum.Material.Neon, 0.62)
+		local ringOuter = addHorizonPart("PlanetaryRingOuter", Vector3.new(18, 2040, 2040), Vector3.new(-720, 820, -2150), 0, Color3.fromHex("#c49747"), Enum.Material.SmoothPlastic, 0.52)
 		ringOuter.Shape = Enum.PartType.Cylinder
 		ringOuter.CFrame = CFrame.new(worldConfig.sectorOrigin + Vector3.new(-720, 820, -2150)) * CFrame.Angles(math.rad(24), math.rad(-18), math.rad(68))
 
@@ -322,6 +322,8 @@ end
 
 function AtmosphereController.init(): ()
 	ensureLightingChildren()
+	Lighting.EnvironmentDiffuseScale = 0.50
+	Lighting.EnvironmentSpecularScale = 0.42
 	AtmosphereController.applyWorldProfile(WorldRegistry.FIRST_WORLD_ID, 0)
 
 	RunService.RenderStepped:Connect(function()

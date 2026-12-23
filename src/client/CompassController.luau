@@ -51,11 +51,12 @@ local function spawnHarmonicRing3D(originPos: Vector3, ringColor: Color3, maxDia
 	local ring = Instance.new("Part")
 	ring.Name = "TravelerHarmonicPulse"
 	ring.Shape = Enum.PartType.Cylinder
-	ring.Size = Vector3.new(0.16, 2.2, 2.2)
+	ring.Size = Vector3.new(0.14, 2.2, 2.2)
 	ring.CFrame = CFrame.new(originPos) * CFrame.Angles(0, 0, math.rad(90))
 	ring.Color = ringColor
-	ring.Material = Enum.Material.Neon
-	ring.Transparency = 0.22
+	ring.Material = Enum.Material.Glass
+	ring.Transparency = 0.52
+	ring.Reflectance = 0.12
 	ring.Anchored = true
 	ring.CanCollide = false
 	ring.CanQuery = false
@@ -84,9 +85,9 @@ local function launchBathymetricSonarWave3D(originPos: Vector3, targetPos: Vecto
 	dome.Shape = Enum.PartType.Ball
 	dome.Size = Vector3.new(4, 4, 4)
 	dome.CFrame = CFrame.new(originPos)
-	dome.Color = Color3.fromHex("#4ef7f0")
+	dome.Color = Color3.fromHex("#46c7c2")
 	dome.Material = Enum.Material.ForceField
-	dome.Transparency = 0.35
+	dome.Transparency = 0.58
 	dome.Anchored = true
 	dome.CanCollide = false
 	dome.CanQuery = false
@@ -114,7 +115,7 @@ local function launchBathymetricSonarWave3D(originPos: Vector3, targetPos: Vecto
 
 		local radius = CompassMath.computeSonarRadius(elapsed, maxRadius, waveDuration)
 		dome.Size = Vector3.new(radius * 2, radius * 2, radius * 2)
-		dome.Transparency = 0.32 + (elapsed / waveDuration) * 0.68
+		dome.Transparency = 0.56 + (elapsed / waveDuration) * 0.44
 
 		for _, giant in ipairs(CollectionService:GetTagged(WorldBuilderUtils.SONAR_SILHOUETTE_TAG)) do
 			if not triggeredSilhouettes[giant] and giant:IsA("Model") and giant.PrimaryPart ~= nil then
@@ -124,10 +125,10 @@ local function launchBathymetricSonarWave3D(originPos: Vector3, targetPos: Vecto
 					local hl = Instance.new("Highlight")
 					hl.Name = "SonarGiantOutline"
 					hl.Adornee = giant
-					hl.FillColor = Color3.fromHex("#4ef7f0")
-					hl.FillTransparency = 0.90
-					hl.OutlineColor = Color3.fromHex("#72fff8")
-					hl.OutlineTransparency = 0.08
+					hl.FillColor = Color3.fromHex("#38b5b0")
+					hl.FillTransparency = 0.96
+					hl.OutlineColor = Color3.fromHex("#5dd9d4")
+					hl.OutlineTransparency = 0.36
 					hl.Parent = giant
 
 					local fade = TweenService:Create(hl, TweenInfo.new(1.75, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
@@ -153,9 +154,9 @@ local function launchBathymetricSonarWave3D(originPos: Vector3, targetPos: Vecto
 			pingOrb.Shape = Enum.PartType.Ball
 			pingOrb.Size = Vector3.new(2.2, 2.2, 2.2)
 			pingOrb.CFrame = CFrame.new(targetPos + Vector3.new(0, 1.2, 0))
-			pingOrb.Color = Color3.fromHex("#ffd070")
-			pingOrb.Material = Enum.Material.Neon
-			pingOrb.Transparency = 0.05
+			pingOrb.Color = Color3.fromHex("#e0b663")
+			pingOrb.Material = Enum.Material.Glass
+			pingOrb.Transparency = 0.38
 			pingOrb.Anchored = true
 			pingOrb.CanCollide = false
 			pingOrb.CanQuery = false
@@ -184,11 +185,11 @@ local function spawnDirectionalRustBlip3D(originPos: Vector3, targetPos: Vector3
 	local blip = Instance.new("Part")
 	blip.Name = "RustRadarDirectionalPing"
 	blip.Shape = Enum.PartType.Ball
-	blip.Size = Vector3.new(0.75, 0.75, 0.75)
+	blip.Size = Vector3.new(0.65, 0.65, 0.65)
 	blip.CFrame = CFrame.new(blipPos)
-	blip.Color = Color3.fromHex("#ff6d38")
-	blip.Material = Enum.Material.Neon
-	blip.Transparency = 0.1
+	blip.Color = Color3.fromHex("#d45d31")
+	blip.Material = Enum.Material.Glass
+	blip.Transparency = 0.36
 	blip.Anchored = true
 	blip.CanCollide = false
 	blip.CanQuery = false

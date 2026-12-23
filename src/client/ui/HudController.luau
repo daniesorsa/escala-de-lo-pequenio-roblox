@@ -42,6 +42,9 @@ local photoPanel: Frame? = nil
 local photoSummaryLabel: TextLabel? = nil
 local transitionCurtain: Frame? = nil
 local muteBtnRef: TextButton? = nil
+local landmarkFrame: Frame? = nil
+local landmarkTitleLabel: TextLabel? = nil
+local landmarkPoemLabel: TextLabel? = nil
 
 local helpVisible = false
 local gameplayHudEnabled = false
@@ -49,6 +52,7 @@ local inPhotoMode = false
 local advanceReadyVisible = false
 local chapterToken = 0
 local toastToken = 0
+local landmarkToken = 0
 
 -- Parámetros vivos de Modo Fotografía
 local pFov = 68
@@ -70,8 +74,9 @@ local function disableNoisyDefaultCoreUi(): ()
 	end)
 end
 
-local function makeMicroButton(parent: Instance, text: string, order: number, width: number, onClick: () -> ()): TextButton
+local function makeMicroButton(parent: Instance, btnName: string, text: string, order: number, width: number, onClick: () -> ()): TextButton
 	local btn = Instance.new("TextButton")
+	btn.Name = btnName
 	btn.LayoutOrder = order
 	btn.Size = UDim2.fromOffset(width, 28)
 	btn.BackgroundColor3 = Color3.fromHex("#171a24")
@@ -155,13 +160,13 @@ function HudController.mount(playerGui: PlayerGui, callbacks: HudCallbacks): Scr
 	topLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	topLayout.Parent = topBar
 
-	makeMicroButton(topBar, "[Q] Brújula", 1, 82, callbacks.onCompassClick)
-	makeMicroButton(topBar, "[E] Vehículo", 2, 86, callbacks.onVehicleClick)
-	makeMicroButton(topBar, "[V] Vista", 3, 70, callbacks.onViewClick)
-	makeMicroButton(topBar, "[P] Foto", 4, 68, callbacks.onPhotoModeClick)
-	muteBtnRef = makeMicroButton(topBar, "[M] Audio", 5, 76, callbacks.onMuteClick)
-	makeMicroButton(topBar, "Atlas", 6, 56, callbacks.onAtlasClick)
-	makeMicroButton(topBar, "[H] Ayuda", 7, 74, function()
+	makeMicroButton(topBar, "CompassBtn", "[Q] Brújula", 1, 82, callbacks.onCompassClick)
+	makeMicroButton(topBar, "VehicleBtn", "[E] Vehículo", 2, 86, callbacks.onVehicleClick)
+	makeMicroButton(topBar, "ViewBtn", "[V] Vista", 3, 70, callbacks.onViewClick)
+	makeMicroButton(topBar, "PhotoBtn", "[P] Foto", 4, 68, callbacks.onPhotoModeClick)
+	muteBtnRef = makeMicroButton(topBar, "AudioBtn", "[M] Audio", 5, 76, callbacks.onMuteClick)
+	makeMicroButton(topBar, "AtlasBtn", "Atlas", 6, 56, callbacks.onAtlasClick)
+	makeMicroButton(topBar, "HelpBtn", "[H] Ayuda", 7, 74, function()
 		HudController.toggleHelp()
 	end)
 
@@ -273,6 +278,50 @@ function HudController.mount(playerGui: PlayerGui, callbacks: HudCallbacks): Scr
 	toast.Parent = gui
 	toastLabel = toast
 
+	-- 6b. Susurro poético de lugar descubierto (abajo a la izquierda, silencioso y no intrusivo)
+	local lmFrame = Instance.new("Frame")
+	lmFrame.Name = "LandmarkWhisperFrame"
+	lmFrame.AnchorPoint = Vector2.new(0, 1)
+	lmFrame.Position = UDim2.new(0, 30, 1, -28)
+	lmFrame.Size = UDim2.fromOffset(430, 54)
+	lmFrame.BackgroundTransparency = 1
+	lmFrame.Visible = false
+	lmFrame.Parent = gui
+	landmarkFrame = lmFrame
+
+	local lmTitle = Instance.new("TextLabel")
+	lmTitle.Name = "LandmarkTitle"
+	lmTitle.Size = UDim2.new(1, 0, 0, 20)
+	lmTitle.BackgroundTransparency = 1
+	lmTitle.FontFace = LIGHT_FONT
+	lmTitle.TextSize = 14
+	lmTitle.TextXAlignment = Enum.TextXAlignment.Left
+	lmTitle.TextColor3 = Color3.fromHex("#f2e6d8")
+	lmTitle.TextStrokeColor3 = Color3.fromHex("#0d1017")
+	lmTitle.TextStrokeTransparency = 0.55
+	lmTitle.TextTransparency = 1
+	lmTitle.Text = ""
+	lmTitle.Parent = lmFrame
+	landmarkTitleLabel = lmTitle
+
+	local lmPoem = Instance.new("TextLabel")
+	lmPoem.Name = "LandmarkPoem"
+	lmPoem.Position = UDim2.fromOffset(0, 22)
+	lmPoem.Size = UDim2.new(1, 0, 0, 30)
+	lmPoem.BackgroundTransparency = 1
+	lmPoem.FontFace = SERIF_FONT
+	lmPoem.TextSize = 12
+	lmPoem.TextWrapped = true
+	lmPoem.TextXAlignment = Enum.TextXAlignment.Left
+	lmPoem.TextYAlignment = Enum.TextYAlignment.Top
+	lmPoem.TextColor3 = Color3.fromHex("#dbc2a7")
+	lmPoem.TextStrokeColor3 = Color3.fromHex("#0d1017")
+	lmPoem.TextStrokeTransparency = 0.62
+	lmPoem.TextTransparency = 1
+	lmPoem.Text = ""
+	lmPoem.Parent = lmFrame
+	landmarkPoemLabel = lmPoem
+
 	-- 7. Tarjeta discreta de Ayuda [H]
 	local help = Instance.new("Frame")
 	help.Name = "ControlsHelpCard"
@@ -368,38 +417,38 @@ function HudController.mount(playerGui: PlayerGui, callbacks: HudCallbacks): Scr
 	pLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	pLayout.Parent = pControls
 
-	makeMicroButton(pControls, "FOV -", 1, 58, function()
+	makeMicroButton(pControls, "FovMinusBtn", "FOV -", 1, 58, function()
 		pFov = math.clamp(pFov - 6, 35, 95)
 		refreshPhotoModeReadout()
 	end)
-	makeMicroButton(pControls, "FOV +", 2, 58, function()
+	makeMicroButton(pControls, "FovPlusBtn", "FOV +", 2, 58, function()
 		pFov = math.clamp(pFov + 6, 35, 95)
 		refreshPhotoModeReadout()
 	end)
-	makeMicroButton(pControls, "Desenfoque", 3, 92, function()
+	makeMicroButton(pControls, "DofToggleBtn", "Desenfoque", 3, 92, function()
 		pDofOn = not pDofOn
 		refreshPhotoModeReadout()
 	end)
-	makeMicroButton(pControls, "Foco +/-", 4, 74, function()
+	makeMicroButton(pControls, "FocusDistBtn", "Foco +/-", 4, 74, function()
 		pDofOn = true
 		pDofDist = if pDofDist >= 42 then 8 else pDofDist + 8
 		refreshPhotoModeReadout()
 	end)
-	makeMicroButton(pControls, "Inclinar", 5, 72, function()
+	makeMicroButton(pControls, "RollBtn", "Inclinar", 5, 72, function()
 		pRoll = if pRoll >= 18 then -18 else pRoll + 6
 		refreshPhotoModeReadout()
 	end)
-	makeMicroButton(pControls, "Restablecer", 6, 90, function()
+	makeMicroButton(pControls, "ResetPhotoBtn", "Restablecer", 6, 90, function()
 		pFov = 68
 		pRoll = 0
 		pDofOn = false
 		refreshPhotoModeReadout()
 	end)
-	makeMicroButton(pControls, "Viajero", 7, 74, function()
+	makeMicroButton(pControls, "HideTravelerBtn", "Viajero", 7, 74, function()
 		pHideChar = not pHideChar
 		refreshPhotoModeReadout()
 	end)
-	makeMicroButton(pControls, "[P] Salir", 8, 78, callbacks.onPhotoModeClick)
+	makeMicroButton(pControls, "ExitPhotoBtn", "[P] Salir", 8, 78, callbacks.onPhotoModeClick)
 
 	return gui
 end
@@ -487,6 +536,9 @@ function HudController.setPhotoModeActive(active: boolean): ()
 		helpVisible = false
 		helpPanel.Visible = false
 	end
+	if landmarkFrame ~= nil and active then
+		landmarkFrame.Visible = false
+	end
 	if photoPanel ~= nil then
 		photoPanel.Visible = active
 		if active then
@@ -533,6 +585,41 @@ function HudController.showSubtleNotice(message: string): ()
 				TextTransparency = 1,
 			}):Play()
 		end
+	end)
+end
+
+function HudController.showLandmarkWhisper(zoneTitle: string, zonePoem: string): ()
+	if not gameplayHudEnabled or inPhotoMode then
+		return
+	end
+	if landmarkFrame == nil or landmarkTitleLabel == nil or landmarkPoemLabel == nil then
+		return
+	end
+	landmarkToken += 1
+	local myToken = landmarkToken
+
+	landmarkTitleLabel.Text = "·  " .. zoneTitle
+	landmarkPoemLabel.Text = zonePoem
+	landmarkTitleLabel.TextTransparency = 1
+	landmarkPoemLabel.TextTransparency = 1
+	landmarkFrame.Visible = true
+
+	local fadeIn = TweenInfo.new(0.75, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+	TweenService:Create(landmarkTitleLabel, fadeIn, { TextTransparency = 0.12 }):Play()
+	TweenService:Create(landmarkPoemLabel, fadeIn, { TextTransparency = 0.24 }):Play()
+
+	task.delay(4.3, function()
+		if landmarkToken ~= myToken or landmarkTitleLabel == nil or landmarkPoemLabel == nil or landmarkFrame == nil then
+			return
+		end
+		local fadeOut = TweenInfo.new(0.95, Enum.EasingStyle.Sine, Enum.EasingDirection.In)
+		TweenService:Create(landmarkTitleLabel, fadeOut, { TextTransparency = 1 }):Play()
+		TweenService:Create(landmarkPoemLabel, fadeOut, { TextTransparency = 1 }):Play()
+		task.delay(1.0, function()
+			if landmarkToken == myToken and landmarkFrame ~= nil then
+				landmarkFrame.Visible = false
+			end
+		end)
 	end)
 end
 

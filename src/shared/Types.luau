@@ -82,6 +82,7 @@ export type WorldConfig = {
 	poeticReflection: string,
 	sectorOrigin: Vector3,
 	spawnOffset: Vector3,
+	spawnLookOffset: Vector3,
 	objectOffset: Vector3,
 	tourCameraStartOffset: Vector3,
 	tourCameraLookOffset: Vector3,

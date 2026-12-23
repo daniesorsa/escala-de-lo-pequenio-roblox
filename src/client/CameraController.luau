@@ -48,6 +48,8 @@ local photoMoveInput = Vector3.zero -- X = strafe, Y = vertical, Z = forward/bac
 
 local isVehicleMountedFn: (() -> boolean)? = nil
 local isVehicleBoostingFn: (() -> boolean)? = nil
+local getVehicleHeadingFn: (() -> number)? = nil
+local getVehicleSpeedFn: (() -> number)? = nil
 
 local rightMouseHeld = false
 local tourTime = 0
@@ -145,10 +147,14 @@ function CameraController.init(
 	isSprintingFn: () -> boolean,
 	getClientHorizonFolderFn: () -> Folder?,
 	mountedQueryFn: (() -> boolean)?,
-	boostingQueryFn: (() -> boolean)?
+	boostingQueryFn: (() -> boolean)?,
+	vehicleHeadingQueryFn: (() -> number)?,
+	vehicleSpeedQueryFn: (() -> number)?
 ): ()
 	isVehicleMountedFn = mountedQueryFn
 	isVehicleBoostingFn = boostingQueryFn
+	getVehicleHeadingFn = vehicleHeadingQueryFn
+	getVehicleSpeedFn = vehicleSpeedQueryFn
 	-- Entrada de ratón y rueda para rotación suave y zoom en Gameplay / Inspección / Modo Foto
 	UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
 		if gameProcessed then
@@ -280,6 +286,16 @@ function CameraController.init(
 
 		local inVehicle = if isVehicleMountedFn ~= nil then isVehicleMountedFn() else false
 		local boostingVehicle = if isVehicleBoostingFn ~= nil then isVehicleBoostingFn() else false
+
+		-- Seguimiento suave de cola cuando conduces con A/D sin mantener clic derecho presionado
+		if inVehicle and not rightMouseHeld and getVehicleHeadingFn ~= nil and getVehicleSpeedFn ~= nil then
+			local vSpeed = getVehicleSpeedFn()
+			if vSpeed > 6 then
+				local vYaw = getVehicleHeadingFn()
+				local diff = math.atan2(math.sin(vYaw - yawRad), math.cos(vYaw - yawRad))
+				yawRad += diff * expAlpha(1.85, clampedDt)
+			end
+		end
 
 		local baseFov = if boostingVehicle
 			then 84
