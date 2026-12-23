@@ -46,6 +46,9 @@ local photoRollDeg = 0
 local photoFov = 68
 local photoMoveInput = Vector3.zero -- X = strafe, Y = vertical, Z = forward/back
 
+local isVehicleMountedFn: (() -> boolean)? = nil
+local isVehicleBoostingFn: (() -> boolean)? = nil
+
 local rightMouseHeld = false
 local tourTime = 0
 
@@ -140,8 +143,12 @@ end
 
 function CameraController.init(
 	isSprintingFn: () -> boolean,
-	getClientHorizonFolderFn: () -> Folder?
+	getClientHorizonFolderFn: () -> Folder?,
+	mountedQueryFn: (() -> boolean)?,
+	boostingQueryFn: (() -> boolean)?
 ): ()
+	isVehicleMountedFn = mountedQueryFn
+	isVehicleBoostingFn = boostingQueryFn
 	-- Entrada de ratón y rueda para rotación suave y zoom en Gameplay / Inspección / Modo Foto
 	UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
 		if gameProcessed then
@@ -271,8 +278,15 @@ function CameraController.init(
 		local upwardPitchDeg = math.deg(pitchRad)
 		local megalophobiaFactor = math.clamp((upwardPitchDeg - 22) / 36, 0, 1)
 
-		local baseFov = if isSprintingFn() then 79 else 70
-		local targetFov = baseFov + (megalophobiaFactor * 6.5)
+		local inVehicle = if isVehicleMountedFn ~= nil then isVehicleMountedFn() else false
+		local boostingVehicle = if isVehicleBoostingFn ~= nil then isVehicleBoostingFn() else false
+
+		local baseFov = if boostingVehicle
+			then 84
+			elseif inVehicle then 76
+			elseif isSprintingFn() then 79
+			else 70
+		local targetFov = math.min(90, baseFov + (megalophobiaFactor * 6.5))
 
 		local rot = CFrame.fromEulerAnglesYXZ(pitchRad, yawRad, 0)
 
@@ -284,16 +298,19 @@ function CameraController.init(
 			local desiredCF = CFrame.new(eyePos) * rot
 			currentCamCFrame = currentCamCFrame:Lerp(desiredCF, expAlpha(24, clampedDt))
 		else
-			-- Al mirar hacia arriba frente a colosos, bajamos sutilmente el pivote para acentuar el contrapicado
-			local shoulderHeight = 2.35 - (megalophobiaFactor * 0.65)
-			local anchorPos = hrp.Position + Vector3.new(0, shoulderHeight, 0) + (rot.RightVector * 1.15)
-			local effectiveDist = zoomDist + (if isSprintingFn() then 1.4 else 0) + (megalophobiaFactor * 1.8)
+			local shoulderHeight = (if inVehicle then 3.1 else 2.35) - (megalophobiaFactor * 0.65)
+			local anchorPos = hrp.Position + Vector3.new(0, shoulderHeight, 0) + (rot.RightVector * (if inVehicle then 0 else 1.15))
+			local vehicleBackoff = if boostingVehicle then 6.5 elseif inVehicle then 4.5 else 0
+			local effectiveDist = zoomDist + vehicleBackoff + (if isSprintingFn() then 1.4 else 0) + (megalophobiaFactor * 1.8)
 			local idealCamPos = (CFrame.new(anchorPos) * rot * CFrame.new(0, 0, effectiveDist)).Position
 
-			-- Raycast anticolisión excluyendo personaje y horizonte cliente
 			local rayParams = RaycastParams.new()
 			rayParams.FilterType = Enum.RaycastFilterType.Exclude
 			local excludeList: { Instance } = { char }
+			local activeVehicles = Workspace:FindFirstChild("EscalaActiveVehicles")
+			if activeVehicles ~= nil then
+				table.insert(excludeList, activeVehicles)
+			end
 			local horizonFolder = getClientHorizonFolderFn()
 			if horizonFolder ~= nil then
 				table.insert(excludeList, horizonFolder)

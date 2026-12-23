@@ -10,6 +10,7 @@ local FOLDER_NAME = "EscalaRemotes"
 export type RemoteBundle = {
 	folder: Folder,
 	RequestWorldTravel: RemoteFunction,
+	RequestToggleVehicle: RemoteFunction,
 	GetProgress: RemoteFunction,
 	ReportObjectDiscovered: RemoteEvent,
 	ProgressUpdated: RemoteEvent,
@@ -74,6 +75,7 @@ function Remotes.get(): RemoteBundle
 	local bundle: RemoteBundle = {
 		folder = folder,
 		RequestWorldTravel = ensureRemoteFunction(folder, "RequestWorldTravel"),
+		RequestToggleVehicle = ensureRemoteFunction(folder, "RequestToggleVehicle"),
 		GetProgress = ensureRemoteFunction(folder, "GetProgress"),
 		ReportObjectDiscovered = ensureRemoteEvent(folder, "ReportObjectDiscovered"),
 		ProgressUpdated = ensureRemoteEvent(folder, "ProgressUpdated"),

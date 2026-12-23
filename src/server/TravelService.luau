@@ -13,6 +13,7 @@ local WorldRegistry = require(Shared:WaitForChild("WorldRegistry"))
 
 local ServerFolder = script.Parent
 local ProgressService = require(ServerFolder:WaitForChild("ProgressService"))
+local VehicleService = require(ServerFolder:WaitForChild("VehicleService"))
 local WorldBootstrapService = require(ServerFolder:WaitForChild("WorldBootstrapService"))
 
 local TravelService = {}
@@ -29,6 +30,7 @@ local function configureSilentTravelerHumanoid(character: Model): ()
 end
 
 local function placeCharacterAtWorld(player: Player, character: Model, worldId: string): CFrame
+	VehicleService.dismountPlayer(player)
 	local anchors = WorldBootstrapService.ensureWorldBuilt(worldId)
 	local spawnCF = anchors.spawnCFrame
 

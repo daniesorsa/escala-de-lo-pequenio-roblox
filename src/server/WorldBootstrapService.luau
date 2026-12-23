@@ -14,6 +14,9 @@ local WorldRegistry = require(Shared:WaitForChild("WorldRegistry"))
 local Worlds = ReplicatedStorage:WaitForChild("Worlds")
 local WorldBuilderUtils = require(Worlds:WaitForChild("WorldBuilderUtils"))
 local World01_CloudPort = require(Worlds:WaitForChild("World01_CloudPort"))
+local World02_CosmicYard = require(Worlds:WaitForChild("World02_CosmicYard"))
+local World03_WhiteArray = require(Worlds:WaitForChild("World03_WhiteArray"))
+local World04_GiantsAbyss = require(Worlds:WaitForChild("World04_GiantsAbyss"))
 
 export type WorldBuilderFn = (worldConfig: Types.WorldConfig, worldsContainer: Instance) -> Types.WorldRuntimeAnchors
 
@@ -22,10 +25,12 @@ local WorldBootstrapService = {}
 local anchorsByWorldId: { [string]: Types.WorldRuntimeAnchors } = {}
 local worldsContainer: Folder? = nil
 
--- Tabla tipada de constructores dedicados por mundo (Mundos 2-9 se registran en Fases 2-4;
--- mientras tanto usan buildPreviewSectorAnchor para garantizar navegación 100% funcional).
+-- Tabla tipada de constructores dedicados por mundo (Mundos 1-4 activos en Fase 2; Mundos 5-9 en Fases 3-4).
 local DEDICATED_BUILDERS: { [string]: WorldBuilderFn } = {
 	World01 = World01_CloudPort.build,
+	World02 = World02_CosmicYard.build,
+	World03 = World03_WhiteArray.build,
+	World04 = World04_GiantsAbyss.build,
 }
 
 local function getWorldsContainer(): Folder

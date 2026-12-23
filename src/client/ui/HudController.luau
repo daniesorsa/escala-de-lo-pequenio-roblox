@@ -17,6 +17,7 @@ local WorldRegistry = require(Shared:WaitForChild("WorldRegistry"))
 
 export type HudCallbacks = {
 	onCompassClick: () -> (),
+	onVehicleClick: () -> (),
 	onViewClick: () -> (),
 	onPhotoModeClick: () -> (),
 	onMuteClick: () -> (),
@@ -154,12 +155,13 @@ function HudController.mount(playerGui: PlayerGui, callbacks: HudCallbacks): Scr
 	topLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	topLayout.Parent = topBar
 
-	makeMicroButton(topBar, "[Q] Brújula", 1, 84, callbacks.onCompassClick)
-	makeMicroButton(topBar, "[V] Vista", 2, 72, callbacks.onViewClick)
-	makeMicroButton(topBar, "[P] Foto", 3, 72, callbacks.onPhotoModeClick)
-	muteBtnRef = makeMicroButton(topBar, "[M] Audio", 4, 78, callbacks.onMuteClick)
-	makeMicroButton(topBar, "Atlas", 5, 60, callbacks.onAtlasClick)
-	makeMicroButton(topBar, "[H] Ayuda", 6, 76, function()
+	makeMicroButton(topBar, "[Q] Brújula", 1, 82, callbacks.onCompassClick)
+	makeMicroButton(topBar, "[E] Vehículo", 2, 86, callbacks.onVehicleClick)
+	makeMicroButton(topBar, "[V] Vista", 3, 70, callbacks.onViewClick)
+	makeMicroButton(topBar, "[P] Foto", 4, 68, callbacks.onPhotoModeClick)
+	muteBtnRef = makeMicroButton(topBar, "[M] Audio", 5, 76, callbacks.onMuteClick)
+	makeMicroButton(topBar, "Atlas", 6, 56, callbacks.onAtlasClick)
+	makeMicroButton(topBar, "[H] Ayuda", 7, 74, function()
 		HudController.toggleHelp()
 	end)
 
@@ -254,16 +256,18 @@ function HudController.mount(playerGui: PlayerGui, callbacks: HudCallbacks): Scr
 
 	adv.Activated:Connect(callbacks.onAdvanceWorldClick)
 
-	-- 6. Aviso sutil efímero (toast no intrusivo)
+	-- 6. Aviso sutil efímero (toast no intrusivo debajo de la barra superior)
 	local toast = Instance.new("TextLabel")
 	toast.Name = "SubtleNotice"
 	toast.AnchorPoint = Vector2.new(0.5, 0)
-	toast.Position = UDim2.new(0.5, 0, 0, 24)
+	toast.Position = UDim2.new(0.5, 0, 0, 56)
 	toast.Size = UDim2.fromOffset(480, 24)
 	toast.BackgroundTransparency = 1
 	toast.FontFace = SERIF_FONT
 	toast.TextSize = 13
 	toast.TextColor3 = Color3.fromHex("#ebd4be")
+	toast.TextStrokeColor3 = Color3.fromHex("#0d1017")
+	toast.TextStrokeTransparency = 0.45
 	toast.TextTransparency = 1
 	toast.Text = ""
 	toast.Parent = gui
@@ -274,7 +278,7 @@ function HudController.mount(playerGui: PlayerGui, callbacks: HudCallbacks): Scr
 	help.Name = "ControlsHelpCard"
 	help.AnchorPoint = Vector2.new(1, 0)
 	help.Position = UDim2.new(1, -22, 0, 58)
-	help.Size = UDim2.fromOffset(310, 214)
+	help.Size = UDim2.fromOffset(322, 238)
 	help.BackgroundColor3 = Color3.fromHex("#151822")
 	help.BackgroundTransparency = 0.14
 	help.Visible = false
@@ -303,9 +307,10 @@ function HudController.mount(playerGui: PlayerGui, callbacks: HudCallbacks): Scr
 	helpText.TextColor3 = Color3.fromHex("#ebe0d4")
 	helpText.Text = table.concat({
 		"CONTROLES DEL VIAJERO",
-		"WASD / Espacio · Caminar y saltar",
-		"Shift Izq. · Paso ligero",
-		"Clic Derecho + Ratón · Mirar alrededor",
+		"WASD / Espacio · Caminar, saltar o ascender",
+		"Ctrl / C · Descender (Abismo / Planeo)",
+		"Shift Izq. · Paso ligero / Turbo en vehículo",
+		"[E] · Invocar o desmontar vehículo del mundo",
 		"[Q] · Sintonizar brújula / Pulso armónico",
 		"[F] · Observar objeto pequeño de cerca",
 		"[V] · Alternar 3ra / 1ra persona",

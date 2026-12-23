@@ -119,6 +119,42 @@ local actEnterPhoto = makeBoolAction(playContext, "EnterPhotoMode", Enum.KeyCode
 local actSprint = makeBoolAction(playContext, "CharacterSprint", Enum.KeyCode.LeftShift, nil, Enum.KeyCode.ButtonL3)
 local actJumpBuffer = makeBoolAction(playContext, "JumpBuffer", Enum.KeyCode.Space, nil, Enum.KeyCode.ButtonA)
 
+-- Ejes continuos de conducción de vehículos / flotabilidad 3D (sin bloquear controles de movimiento a pie)
+local drive2DAction = Instance.new("InputAction")
+drive2DAction.Name = "VehicleDrive2D"
+drive2DAction.Type = Enum.InputActionType.Direction2D
+drive2DAction.Parent = playContext
+
+local drive2DKb = Instance.new("InputBinding")
+drive2DKb.Name = "KeyboardDrive2D"
+drive2DKb.Up = Enum.KeyCode.W
+drive2DKb.Down = Enum.KeyCode.S
+drive2DKb.Left = Enum.KeyCode.A
+drive2DKb.Right = Enum.KeyCode.D
+drive2DKb.Parent = drive2DAction
+
+local drive2DGp = Instance.new("InputBinding")
+drive2DGp.Name = "GamepadDrive2D"
+drive2DGp.KeyCode = Enum.KeyCode.Thumbstick1
+drive2DGp.Parent = drive2DAction
+
+local vertical1DAction = Instance.new("InputAction")
+vertical1DAction.Name = "VerticalElevation1D"
+vertical1DAction.Type = Enum.InputActionType.Direction1D
+vertical1DAction.Parent = playContext
+
+local vertKbPrimary = Instance.new("InputBinding")
+vertKbPrimary.Name = "KeyboardVerticalPrimary"
+vertKbPrimary.Up = Enum.KeyCode.Space
+vertKbPrimary.Down = Enum.KeyCode.LeftControl
+vertKbPrimary.Parent = vertical1DAction
+
+local vertKbAlt = Instance.new("InputBinding")
+vertKbAlt.Name = "KeyboardVerticalAlt"
+vertKbAlt.Up = Enum.KeyCode.Space
+vertKbAlt.Down = Enum.KeyCode.C
+vertKbAlt.Parent = vertical1DAction
+
 local actExitPhoto = makeBoolAction(photoContext, "ExitPhotoMode", Enum.KeyCode.P, Enum.KeyCode.F8, Enum.KeyCode.ButtonB)
 
 local photoFlyAction = Instance.new("InputAction")
@@ -171,7 +207,12 @@ AtmosphereController.init()
 AudioController.init()
 CharacterController.init()
 VehicleController.init()
-CameraController.init(CharacterController.isSprinting, AtmosphereController.getClientHorizonFolder)
+CameraController.init(
+	CharacterController.isSprinting,
+	AtmosphereController.getClientHorizonFolder,
+	VehicleController.isMounted,
+	VehicleController.isBoosting
+)
 
 -- Bloquear movimiento del personaje mientras corre el Tour de Cámara de la Pantalla de Título
 CharacterController.setMovementLocked(true)
@@ -181,6 +222,14 @@ local hudGui = HudController.mount(playerGui, {
 	onCompassClick = function()
 		if journeyStarted and not InteractionController.isInspecting() then
 			CompassController.triggerPulse()
+		end
+	end,
+	onVehicleClick = function()
+		if journeyStarted and not InteractionController.isInspecting() and CameraController.getMode() == "Gameplay" then
+			local _mounted, msg = VehicleController.toggleMount()
+			if string.len(msg) > 0 then
+				HudController.showSubtleNotice(msg)
+			end
 		end
 	end,
 	onViewClick = function()
@@ -360,6 +409,19 @@ actJumpBuffer.Pressed:Connect(function()
 end)
 
 RunService.RenderStepped:Connect(function()
+	if playContext.Enabled then
+		local driveVec = drive2DAction:GetState()
+		local vertVal = vertical1DAction:GetState()
+		local throttle = if typeof(driveVec) == "Vector2" then driveVec.Y else 0
+		local steer = if typeof(driveVec) == "Vector2" then driveVec.X else 0
+		local vert = if type(vertVal) == "number" then vertVal else 0
+		VehicleController.setDriveInputs(throttle, steer, vert, CharacterController.isSprinting())
+		CharacterController.setVerticalSwimInput(vert)
+	else
+		VehicleController.setDriveInputs(0, 0, 0, false)
+		CharacterController.setVerticalSwimInput(0)
+	end
+
 	if photoContext.Enabled and CameraController.getMode() == "PhotoMode" then
 		local vec = photoFlyAction:GetState()
 		if typeof(vec) == "Vector3" then

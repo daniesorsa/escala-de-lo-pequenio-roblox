@@ -9,6 +9,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local ServerFolder = script.Parent
 local WorldBootstrapService = require(ServerFolder:WaitForChild("WorldBootstrapService"))
 local ProgressService = require(ServerFolder:WaitForChild("ProgressService"))
+local VehicleService = require(ServerFolder:WaitForChild("VehicleService"))
 local TravelService = require(ServerFolder:WaitForChild("TravelService"))
 local TravelerPresenceService = require(ServerFolder:WaitForChild("TravelerPresenceService"))
 
@@ -21,8 +22,11 @@ WorldBootstrapService.init()
 -- 3. Iniciar persistencia DataStore y eventos de descubrimiento
 ProgressService.init()
 
--- 4. Iniciar navegación entre mundos y rescate suave de caídas
+-- 4. Iniciar servicio de vehículos con NetworkOwnership de jugador
+VehicleService.init()
+
+-- 5. Iniciar navegación entre mundos y rescate suave de caídas
 TravelService.init()
 
--- 5. Iniciar presencia silenciosa entre viajeros
+-- 6. Iniciar presencia silenciosa entre viajeros
 TravelerPresenceService.init()

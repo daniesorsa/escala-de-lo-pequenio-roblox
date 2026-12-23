@@ -181,9 +181,37 @@ local function rebuildClientHorizonRig(worldConfig: Types.WorldConfig): ()
 		addHorizonPart("FarHarborSpire_1", Vector3.new(64, 1500, 64), Vector3.new(-1350, -80, -1780), 12, Color3.fromHex("#422829"), Enum.Material.SmoothPlastic, 0.28)
 		addHorizonPart("FarHarborSpire_2", Vector3.new(72, 1650, 72), Vector3.new(1520, -60, -1620), -18, Color3.fromHex("#422829"), Enum.Material.SmoothPlastic, 0.30)
 	elseif worldConfig.id == "World02" then
-		-- Planeta anillado colosal en el horizonte
-		local planet = addHorizonPart("ColossalHorizonPlanet", Vector3.new(1150, 1150, 1150), Vector3.new(-650, 740, -2200), 0, Color3.fromHex("#8f5b3e"), Enum.Material.SmoothPlastic, 0.12)
+		-- Planeta anillado colosal dominando el cielo crepuscular estrellado
+		local planet = addHorizonPart("ColossalHorizonPlanet", Vector3.new(1280, 1280, 1280), Vector3.new(-720, 820, -2150), 0, Color3.fromHex("#9c6544"), Enum.Material.SmoothPlastic, 0.08)
 		planet.Shape = Enum.PartType.Ball
+
+		local ringOuter = addHorizonPart("PlanetaryRingOuter", Vector3.new(18, 2040, 2040), Vector3.new(-720, 820, -2150), 0, Color3.fromHex("#d9a745"), Enum.Material.Neon, 0.62)
+		ringOuter.Shape = Enum.PartType.Cylinder
+		ringOuter.CFrame = CFrame.new(worldConfig.sectorOrigin + Vector3.new(-720, 820, -2150)) * CFrame.Angles(math.rad(24), math.rad(-18), math.rad(68))
+
+		local ringInner = addHorizonPart("PlanetaryRingInner", Vector3.new(22, 1620, 1620), Vector3.new(-720, 820, -2150), 0, Color3.fromHex("#ebe6dc"), Enum.Material.SmoothPlastic, 0.45)
+		ringInner.Shape = Enum.PartType.Cylinder
+		ringInner.CFrame = ringOuter.CFrame
+
+	elseif worldConfig.id == "World03" then
+		-- Continuación infinita de la hilera de antenas parabólicas en la niebla azul petróleo
+		for k = 1, 6 do
+			local side = if k % 2 == 0 then 1 else -1
+			addHorizonPart(
+				"FarArraySilhouette_" .. tostring(k),
+				Vector3.new(340, 560, 120),
+				Vector3.new(side * (380 + k * 50), 260, -2200 - k * 320),
+				side * -18,
+				Color3.fromHex("#59504d"),
+				Enum.Material.SmoothPlastic,
+				0.35 + k * 0.06
+			)
+		end
+
+	elseif worldConfig.id == "World04" then
+		-- Siluetas ciclopeas lejanas en la penumbra abisal
+		addHorizonPart("FarAbyssMonolith_West", Vector3.new(420, 1200, 380), Vector3.new(-1450, 280, -1650), 22, Color3.fromHex("#062630"), Enum.Material.SmoothPlastic, 0.25)
+		addHorizonPart("FarAbyssMonolith_East", Vector3.new(480, 1350, 420), Vector3.new(1520, 310, -1820), -28, Color3.fromHex("#062630"), Enum.Material.SmoothPlastic, 0.28)
 	end
 end
 
@@ -329,6 +357,45 @@ function AtmosphereController.init(): ()
 					local gentleHeave = math.cos(t * 1.7) * 9
 					local subtleRoll = math.sin(t * 1.3) * math.rad(1.1)
 					inst:PivotTo(baseCF * CFrame.new(0, gentleHeave, forwardSlide) * CFrame.Angles(0, 0, subtleRoll))
+				end
+			end
+		end
+
+		-- Giro casi imperceptible de las 18 antenas parabólicas gigantes (Mundo 3)
+		for _, inst in ipairs(CollectionService:GetTagged(WorldBuilderUtils.ROTATING_DISH_TAG)) do
+			if inst:IsA("Model") and inst.PrimaryPart ~= nil then
+				local baseCF = inst:GetAttribute("BaseCFrame")
+				local rotSpeed = inst:GetAttribute("RotationSpeed")
+				local phase = inst:GetAttribute("PhaseOffset")
+				if typeof(baseCF) == "CFrame" and type(rotSpeed) == "number" then
+					local p0 = if type(phase) == "number" then phase else 0
+					local sweepAngle = math.sin(serverNow * rotSpeed + p0) * math.rad(22)
+					inst:PivotTo(baseCF * CFrame.Angles(0, sweepAngle, 0))
+				end
+			end
+		end
+
+		-- Parpadeo muy lento de balizas de proa (Mundo 2), receptores (Mundo 3) y ojos abisales (Mundo 4)
+		for _, inst in ipairs(CollectionService:GetTagged(WorldBuilderUtils.SLOW_BEACON_TAG)) do
+			if inst:IsA("BasePart") then
+				local phase = inst:GetAttribute("PhaseOffset")
+				local p0 = if type(phase) == "number" then phase else 0
+				local wave = 0.5 + 0.5 * math.sin(serverNow * 0.95 + p0)
+				inst.Transparency = 0.12 + (1 - wave) * 0.62
+			end
+		end
+
+		-- Rotación de la hélice trasera del Batiscafo si está activo en el Mundo 4
+		local activeVehicles = Workspace:FindFirstChild("EscalaActiveVehicles")
+		if activeVehicles ~= nil then
+			for _, vModel in ipairs(activeVehicles:GetChildren()) do
+				local rotor = vModel:FindFirstChild("PropellerRotor")
+				local chassis = vModel:FindFirstChild("Chassis")
+				if rotor and rotor:IsA("BasePart") and chassis and chassis:IsA("BasePart") then
+					local speed = chassis.AssemblyLinearVelocity.Magnitude
+					if speed > 1.5 then
+						rotor.CFrame = rotor.CFrame * CFrame.Angles(0, 0, math.min(0.45, speed * 0.015))
+					end
 				end
 			end
 		end

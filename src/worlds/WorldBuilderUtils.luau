@@ -29,6 +29,9 @@ local WorldBuilderUtils = {}
 WorldBuilderUtils.SMALL_OBJECT_TAG = "EscalaSmallObject"
 WorldBuilderUtils.MEGASTRUCTURE_TAG = "EscalaMegastructure"
 WorldBuilderUtils.DRIFTING_AIRSHIP_TAG = "EscalaDriftingAirship"
+WorldBuilderUtils.ROTATING_DISH_TAG = "EscalaRotatingDish"
+WorldBuilderUtils.SLOW_BEACON_TAG = "EscalaSlowBeacon"
+WorldBuilderUtils.SONAR_SILHOUETTE_TAG = "EscalaSonarSilhouette"
 WorldBuilderUtils.THERMAL_COLUMN_TAG = "EscalaThermalColumn"
 
 function WorldBuilderUtils.makePart(spec: PartSpec): Part
@@ -441,6 +444,470 @@ function WorldBuilderUtils.buildSpiceJarObject(worldConfig: Types.WorldConfig, t
 
 	WorldBuilderUtils.registerSmallObjectModel(worldConfig, model, spiceCore, parent)
 	return model, spiceCore
+end
+
+-- Construye la Cuchara de Metal Desgastada sobre servilleta de lino (Mundo 2).
+function WorldBuilderUtils.buildWornSpoonObject(worldConfig: Types.WorldConfig, tableSurfaceCFrame: CFrame, parent: Instance): (Model, BasePart)
+	local custom = AssetConfig.resolveCustomModel("SmallObjects", "World02_WornSpoon")
+	if custom ~= nil and custom.PrimaryPart ~= nil then
+		custom:PivotTo(tableSurfaceCFrame)
+		local focus = custom.PrimaryPart :: BasePart
+		WorldBuilderUtils.registerSmallObjectModel(worldConfig, custom, focus, parent)
+		return custom, focus
+	end
+
+	local model = Instance.new("Model")
+
+	-- Servilleta doblada de lino natural
+	local napkin = WorldBuilderUtils.makePart({
+		name = "FoldedLinenNapkin",
+		size = Vector3.new(1.35, 0.06, 1.85),
+		cframe = tableSurfaceCFrame * CFrame.new(0, 0.03, 0) * CFrame.Angles(0, math.rad(-10), 0),
+		color = Color3.fromHex("#ebe0cd"),
+		material = Enum.Material.Fabric,
+		canCollide = false,
+		parent = model,
+	})
+
+	WorldBuilderUtils.makePart({
+		name = "NapkinTopFold",
+		size = Vector3.new(1.28, 0.04, 0.85),
+		cframe = napkin.CFrame * CFrame.new(0, 0.04, 0.35),
+		color = Color3.fromHex("#f2e9d8"),
+		material = Enum.Material.Fabric,
+		canCollide = false,
+		parent = model,
+	})
+
+	-- Cuenco ovalado de la cuchara de metal desgastada
+	local spoonBowl = WorldBuilderUtils.makePart({
+		name = "SpoonBowl",
+		shape = Enum.PartType.Ball,
+		size = Vector3.new(0.38, 0.10, 0.56),
+		cframe = napkin.CFrame * CFrame.new(0.05, 0.09, -0.36) * CFrame.Angles(math.rad(-4), math.rad(8), 0),
+		color = Color3.fromHex("#b7bec7"),
+		material = Enum.Material.Metal,
+		reflectance = 0.28,
+		canCollide = false,
+		parent = model,
+	})
+
+	-- Cuello y mango desgastado
+	WorldBuilderUtils.makePart({
+		name = "SpoonNeck",
+		size = Vector3.new(0.10, 0.05, 0.38),
+		cframe = spoonBowl.CFrame * CFrame.new(0, 0.02, 0.38) * CFrame.Angles(math.rad(6), 0, 0),
+		color = Color3.fromHex("#9fa7b0"),
+		material = Enum.Material.Metal,
+		reflectance = 0.22,
+		canCollide = false,
+		parent = model,
+	})
+
+	WorldBuilderUtils.makePart({
+		name = "SpoonHandle",
+		size = Vector3.new(0.15, 0.05, 0.68),
+		cframe = spoonBowl.CFrame * CFrame.new(0, 0.04, 0.86) * CFrame.Angles(math.rad(-2), 0, 0),
+		color = Color3.fromHex("#aeb5bf"),
+		material = Enum.Material.Metal,
+		reflectance = 0.24,
+		canCollide = false,
+		parent = model,
+	})
+
+	WorldBuilderUtils.addPointLight(spoonBowl, Color3.fromHex("#ffd68a"), 0.85, 9, false)
+	WorldBuilderUtils.registerSmallObjectModel(worldConfig, model, spoonBowl, parent)
+	return model, spoonBowl
+end
+
+-- Construye la Pequeña Radio de Sobremesa con dial ámbar retroiluminado y antena telescópica (Mundo 3).
+function WorldBuilderUtils.buildTabletopRadioObject(worldConfig: Types.WorldConfig, tableSurfaceCFrame: CFrame, parent: Instance): (Model, BasePart)
+	local custom = AssetConfig.resolveCustomModel("SmallObjects", "World03_TabletopRadio")
+	if custom ~= nil and custom.PrimaryPart ~= nil then
+		custom:PivotTo(tableSurfaceCFrame)
+		local focus = custom.PrimaryPart :: BasePart
+		WorldBuilderUtils.registerSmallObjectModel(worldConfig, custom, focus, parent)
+		return custom, focus
+	end
+
+	local model = Instance.new("Model")
+
+	local radioBody = WorldBuilderUtils.makePart({
+		name = "RadioWoodCabinet",
+		size = Vector3.new(1.45, 0.86, 0.68),
+		cframe = tableSurfaceCFrame * CFrame.new(0, 0.43, 0) * CFrame.Angles(0, math.rad(12), 0),
+		color = Color3.fromHex("#5e3f2b"),
+		material = Enum.Material.Wood,
+		canCollide = false,
+		parent = model,
+	})
+
+	-- Frente metálico cepillado y rejilla de altavoz
+	WorldBuilderUtils.makePart({
+		name = "FrontFaceplate",
+		size = Vector3.new(1.32, 0.72, 0.05),
+		cframe = radioBody.CFrame * CFrame.new(0, 0, 0.33),
+		color = Color3.fromHex("#2d3238"),
+		material = Enum.Material.Metal,
+		canCollide = false,
+		parent = model,
+	})
+
+	WorldBuilderUtils.makePart({
+		name = "SpeakerGrille",
+		size = Vector3.new(0.68, 0.56, 0.06),
+		cframe = radioBody.CFrame * CFrame.new(-0.26, -0.02, 0.34),
+		color = Color3.fromHex("#3f3934"),
+		material = Enum.Material.Fabric,
+		canCollide = false,
+		parent = model,
+	})
+
+	-- Dial retroiluminado ámbar cálido
+	local dialGlow = WorldBuilderUtils.makePart({
+		name = "AmberFrequencyDial",
+		size = Vector3.new(0.48, 0.24, 0.07),
+		cframe = radioBody.CFrame * CFrame.new(0.36, 0.14, 0.34),
+		color = Color3.fromHex("#ffb85c"),
+		material = Enum.Material.Neon,
+		canCollide = false,
+		castShadow = false,
+		parent = model,
+	})
+	WorldBuilderUtils.addPointLight(dialGlow, Color3.fromHex("#ffb85c"), 0.85, 10, false)
+
+	-- Aguja roja fina dentro del dial
+	WorldBuilderUtils.makePart({
+		name = "TuningNeedle",
+		size = Vector3.new(0.03, 0.20, 0.08),
+		cframe = radioBody.CFrame * CFrame.new(0.39, 0.14, 0.345),
+		color = Color3.fromHex("#d15524"),
+		material = Enum.Material.SmoothPlastic,
+		canCollide = false,
+		parent = model,
+	})
+
+	-- Dos perillas de latón
+	for idx, xOff in ipairs({ 0.22, 0.48 }) do
+		WorldBuilderUtils.makePart({
+			name = "BrassKnob_" .. tostring(idx),
+			shape = Enum.PartType.Cylinder,
+			size = Vector3.new(0.10, 0.16, 0.16),
+			cframe = radioBody.CFrame * CFrame.new(xOff, -0.16, 0.36) * CFrame.Angles(0, math.rad(90), 0),
+			color = Color3.fromHex("#d4a455"),
+			material = Enum.Material.Metal,
+			canCollide = false,
+			parent = model,
+		})
+	end
+
+	-- Antena telescópica cromada inclinada
+	WorldBuilderUtils.makePart({
+		name = "TelescopicAntenna",
+		shape = Enum.PartType.Cylinder,
+		size = Vector3.new(1.35, 0.05, 0.05),
+		cframe = radioBody.CFrame * CFrame.new(0.52, 0.92, -0.22) * CFrame.Angles(0, 0, math.rad(72)),
+		color = Color3.fromHex("#d5dde3"),
+		material = Enum.Material.Metal,
+		reflectance = 0.35,
+		canCollide = false,
+		parent = model,
+	})
+
+	WorldBuilderUtils.registerSmallObjectModel(worldConfig, model, radioBody, parent)
+	return model, radioBody
+end
+
+-- Construye el Vaso de Agua Clara sobre posavasos de madera (Mundo 4).
+function WorldBuilderUtils.buildClearWaterGlassObject(worldConfig: Types.WorldConfig, tableSurfaceCFrame: CFrame, parent: Instance): (Model, BasePart)
+	local custom = AssetConfig.resolveCustomModel("SmallObjects", "World04_WaterGlass")
+	if custom ~= nil and custom.PrimaryPart ~= nil then
+		custom:PivotTo(tableSurfaceCFrame)
+		local focus = custom.PrimaryPart :: BasePart
+		WorldBuilderUtils.registerSmallObjectModel(worldConfig, custom, focus, parent)
+		return custom, focus
+	end
+
+	local model = Instance.new("Model")
+
+	-- Posavasos circular de madera cálida
+	WorldBuilderUtils.makePart({
+		name = "WoodenCoaster",
+		shape = Enum.PartType.Cylinder,
+		size = Vector3.new(0.08, 1.05, 1.05),
+		cframe = tableSurfaceCFrame * CFrame.new(0, 0.04, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		color = Color3.fromHex("#755139"),
+		material = Enum.Material.Wood,
+		canCollide = false,
+		parent = model,
+	})
+
+	-- Vaso cilíndrico de cristal transparente
+	local tumbler = WorldBuilderUtils.makePart({
+		name = "CrystalTumbler",
+		shape = Enum.PartType.Cylinder,
+		size = Vector3.new(1.12, 0.72, 0.72),
+		cframe = tableSurfaceCFrame * CFrame.new(0, 0.64, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		color = Color3.fromHex("#e6fbff"),
+		material = Enum.Material.Glass,
+		transparency = 0.52,
+		reflectance = 0.25,
+		canCollide = false,
+		parent = model,
+	})
+
+	-- Agua clara en su interior con suave brillo cristalino
+	local waterCore = WorldBuilderUtils.makePart({
+		name = "ClearWaterColumn",
+		shape = Enum.PartType.Cylinder,
+		size = Vector3.new(0.84, 0.62, 0.62),
+		cframe = tableSurfaceCFrame * CFrame.new(0, 0.53, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		color = Color3.fromHex("#b8f5ff"),
+		material = Enum.Material.Glass,
+		transparency = 0.28,
+		reflectance = 0.35,
+		canCollide = false,
+		parent = model,
+	})
+
+	-- Menisco luminoso en la superficie del agua
+	WorldBuilderUtils.makePart({
+		name = "WaterMeniscus",
+		shape = Enum.PartType.Cylinder,
+		size = Vector3.new(0.03, 0.63, 0.63),
+		cframe = tableSurfaceCFrame * CFrame.new(0, 0.95, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		color = Color3.fromHex("#e8fdff"),
+		material = Enum.Material.Neon,
+		transparency = 0.45,
+		canCollide = false,
+		castShadow = false,
+		parent = model,
+	})
+
+	WorldBuilderUtils.addPointLight(tumbler, Color3.fromHex("#bfefff"), 0.95, 11, false)
+	WorldBuilderUtils.registerSmallObjectModel(worldConfig, model, waterCore, parent)
+	return model, waterCore
+end
+
+-- Construye un pequeño camión utilitario naranja/blanco estacionado con faros encendidos (contraste Stålenhag en Mundo 3).
+function WorldBuilderUtils.buildUtilityTruck(parent: Instance, baseCFrame: CFrame, cabColor: Color3, cargoColor: Color3): Model
+	local truck = Instance.new("Model")
+	truck.Name = "HumanScaleUtilityTruck"
+
+	-- Chasis inferior
+	WorldBuilderUtils.makePart({
+		name = "ChassisFrame",
+		size = Vector3.new(7.4, 1.0, 17.6),
+		cframe = baseCFrame * CFrame.new(0, 1.8, 0),
+		color = Color3.fromHex("#252930"),
+		material = Enum.Material.Metal,
+		parent = truck,
+	})
+
+	-- Cabina delantera naranja óxido
+	WorldBuilderUtils.makePart({
+		name = "CabBody",
+		size = Vector3.new(7.2, 5.2, 5.4),
+		cframe = baseCFrame * CFrame.new(0, 4.9, -5.8),
+		color = cabColor,
+		material = Enum.Material.Metal,
+		parent = truck,
+	})
+
+	-- Parabrisas cálido iluminado desde el interior
+	WorldBuilderUtils.makePart({
+		name = "CabWindshield",
+		size = Vector3.new(6.4, 2.1, 0.25),
+		cframe = baseCFrame * CFrame.new(0, 5.7, -8.45),
+		color = Color3.fromHex("#ffbe6b"),
+		material = Enum.Material.Neon,
+		transparency = 0.25,
+		canCollide = false,
+		parent = truck,
+	})
+
+	-- Caja trasera utilitaria blanca
+	WorldBuilderUtils.makePart({
+		name = "CargoBox",
+		size = Vector3.new(7.6, 6.2, 11.2),
+		cframe = baseCFrame * CFrame.new(0, 5.4, 2.8),
+		color = cargoColor,
+		material = Enum.Material.Metal,
+		parent = truck,
+	})
+
+	-- 4 Ruedas
+	for _, sx in ipairs({ -3.4, 3.4 }) do
+		for _, sz in ipairs({ -5.6, 4.4 }) do
+			WorldBuilderUtils.makePart({
+				name = "Wheel",
+				shape = Enum.PartType.Cylinder,
+				size = Vector3.new(1.3, 3.2, 3.2),
+				cframe = baseCFrame * CFrame.new(sx, 1.6, sz),
+				color = Color3.fromHex("#1b1d21"),
+				material = Enum.Material.Slate,
+				parent = truck,
+			})
+		end
+	end
+
+	-- Faros delanteros encendidos con conos volumétricos suaves
+	for _, sx in ipairs({ -2.4, 2.4 }) do
+		local hl = WorldBuilderUtils.makePart({
+			name = "Headlight",
+			shape = Enum.PartType.Cylinder,
+			size = Vector3.new(0.25, 0.85, 0.85),
+			cframe = baseCFrame * CFrame.new(sx, 3.1, -8.55) * CFrame.Angles(0, math.rad(90), 0),
+			color = Color3.fromHex("#ffe1a6"),
+			material = Enum.Material.Neon,
+			canCollide = false,
+			castShadow = false,
+			parent = truck,
+		})
+		WorldBuilderUtils.addSpotLight(hl, Color3.fromHex("#ffd996"), 2.4, 48, 46, Enum.NormalId.Right)
+
+		local target = WorldBuilderUtils.makePart({
+			name = "HeadlightConeEnd",
+			size = Vector3.new(0.2, 0.2, 0.2),
+			cframe = baseCFrame * CFrame.new(sx * 1.3, 0.6, -34),
+			color = Color3.new(1, 1, 1),
+			transparency = 1,
+			canCollide = false,
+			castShadow = false,
+			parent = truck,
+		})
+		local a0 = Instance.new("Attachment")
+		a0.Parent = hl
+		local a1 = Instance.new("Attachment")
+		a1.Parent = target
+
+		local cone = Instance.new("Beam")
+		cone.Attachment0 = a0
+		cone.Attachment1 = a1
+		cone.Color = ColorSequence.new(Color3.fromHex("#ffe3ad"))
+		cone.Width0 = 0.8
+		cone.Width1 = 9.5
+		cone.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.68),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		cone.FaceCamera = true
+		cone.LightEmission = 0.8
+		cone.LightInfluence = 0
+		cone.Parent = hl
+	end
+
+	truck.Parent = parent
+	return truck
+end
+
+-- Construye un pequeño hábitat científico submarino blanco con ojos de buey ámbar y haces volumétricos (Mundo 4).
+function WorldBuilderUtils.buildUnderwaterHabitat(parent: Instance, baseCFrame: CFrame): Model
+	local hab = Instance.new("Model")
+	hab.Name = "AbyssScientificHabitat"
+
+	-- Cápsula presurizada blanca sobre pilotes
+	WorldBuilderUtils.makePart({
+		name = "MainPodCylinder",
+		shape = Enum.PartType.Cylinder,
+		size = Vector3.new(11.5, 18.5, 18.5),
+		cframe = baseCFrame * CFrame.new(0, 9.5, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		color = Color3.fromHex("#e8f1f5"),
+		material = Enum.Material.Metal,
+		parent = hab,
+	})
+
+	WorldBuilderUtils.makePart({
+		name = "UpperDome",
+		shape = Enum.PartType.Ball,
+		size = Vector3.new(17.8, 8.5, 17.8),
+		cframe = baseCFrame * CFrame.new(0, 14.8, 0),
+		color = Color3.fromHex("#dce8ed"),
+		material = Enum.Material.Metal,
+		parent = hab,
+	})
+
+	-- 4 Patas metálicas apoyadas en el lecho marino
+	for i = 0, 3 do
+		local ang = math.rad(45 + i * 90)
+		local lx = math.cos(ang) * 8.2
+		local lz = math.sin(ang) * 8.2
+		WorldBuilderUtils.makePart({
+			name = "LandingLeg_" .. tostring(i),
+			size = Vector3.new(1.1, 8.5, 1.1),
+			cframe = baseCFrame * CFrame.new(lx, 3.8, lz) * CFrame.Angles(math.sin(ang) * 0.16, 0, -math.cos(ang) * 0.16),
+			color = Color3.fromHex("#2b3b47"),
+			material = Enum.Material.Metal,
+			parent = hab,
+		})
+	end
+
+	-- 4 Ojos de buey cálidos en ámbar intenso (#ff9d2e)
+	local amberColor = Color3.fromHex("#ff9d2e")
+	for i = 0, 3 do
+		local ang = math.rad(i * 90)
+		local px = math.cos(ang) * 9.1
+		local pz = math.sin(ang) * 9.1
+		local port = WorldBuilderUtils.makePart({
+			name = "AmberPorthole_" .. tostring(i),
+			shape = Enum.PartType.Ball,
+			size = Vector3.new(2.6, 2.6, 2.6),
+			cframe = baseCFrame * CFrame.new(px, 9.8, pz),
+			color = amberColor,
+			material = Enum.Material.Neon,
+			canCollide = false,
+			castShadow = false,
+			parent = hab,
+		})
+		WorldBuilderUtils.addPointLight(port, amberColor, 1.8, 34, true)
+	end
+
+	-- Foco exterior volumétrico cortando la penumbra abisal
+	local flood = WorldBuilderUtils.makePart({
+		name = "ExteriorFloodLamp",
+		size = Vector3.new(1.4, 0.9, 0.9),
+		cframe = baseCFrame * CFrame.new(0, 14.2, -9.2),
+		color = Color3.fromHex("#ffd180"),
+		material = Enum.Material.Neon,
+		canCollide = false,
+		castShadow = false,
+		parent = hab,
+	})
+	WorldBuilderUtils.addSpotLight(flood, Color3.fromHex("#ffc66b"), 3.2, 58, 52, Enum.NormalId.Front)
+
+	local coneEnd = WorldBuilderUtils.makePart({
+		name = "FloodConeTarget",
+		size = Vector3.new(0.2, 0.2, 0.2),
+		cframe = baseCFrame * CFrame.new(0, 1.5, -46),
+		color = Color3.new(1, 1, 1),
+		transparency = 1,
+		canCollide = false,
+		castShadow = false,
+		parent = hab,
+	})
+	local a0 = Instance.new("Attachment")
+	a0.Parent = flood
+	local a1 = Instance.new("Attachment")
+	a1.Parent = coneEnd
+
+	local cone = Instance.new("Beam")
+	cone.Attachment0 = a0
+	cone.Attachment1 = a1
+	cone.Color = ColorSequence.new(Color3.fromHex("#ffc978"), Color3.fromHex("#18697a"))
+	cone.Width0 = 1.4
+	cone.Width1 = 22.0
+	cone.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.58),
+		NumberSequenceKeypoint.new(0.7, 0.85),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	cone.FaceCamera = true
+	cone.LightEmission = 0.85
+	cone.LightInfluence = 0
+	cone.Parent = flood
+
+	hab.Parent = parent
+	return hab
 end
 
 -- Construye una plataforma y objeto semilla limpio para mundos de fases futuras (Fases 2-4)

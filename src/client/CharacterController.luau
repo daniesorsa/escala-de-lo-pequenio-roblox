@@ -23,8 +23,12 @@ local charCleanup = CleanupStack.new()
 local currentWorldConfig: Types.WorldConfig = WorldRegistry.getOrDefault(WorldRegistry.FIRST_WORLD_ID)
 local isSprinting = false
 local movementLocked = false
+local vehicleMounted = false
 local characterHiddenForPhoto = false
 local soloModeEnabled = false
+local verticalSwimInput = 0 -- -1..+1 (Ctrl/C .. Space) para flotabilidad subacuática 3D en Mundo 4
+local underwaterSwimVelocity: LinearVelocity? = nil
+local lowFrictionVelXZ = Vector3.zero
 
 local BASE_WALK_SPEED = 15.5
 local SPRINT_WALK_SPEED = 23.5
@@ -106,14 +110,23 @@ local function updateGravityForce(character: Model?): ()
 	if character == nil or gravityForce == nil then
 		return
 	end
+	if vehicleMounted then
+		gravityForce.Force = Vector3.zero
+		return
+	end
 	local hrp = character:FindFirstChild("HumanoidRootPart")
 	if hrp == nil or not hrp:IsA("BasePart") then
 		return
 	end
 
 	local mass = hrp.AssemblyMass
-	local upwardCounterForce = mass * Workspace.Gravity * (1 - currentWorldConfig.gravityScale)
-	gravityForce.Force = Vector3.new(0, upwardCounterForce, 0)
+	if currentWorldConfig.isUnderwater then
+		-- En el Abismo (Mundo 4), neutralizamos casi toda la gravedad para flotabilidad subacuática libre 3D
+		gravityForce.Force = Vector3.new(0, mass * Workspace.Gravity * 0.94, 0)
+	else
+		local upwardCounterForce = mass * Workspace.Gravity * (1 - currentWorldConfig.gravityScale)
+		gravityForce.Force = Vector3.new(0, upwardCounterForce, 0)
+	end
 end
 
 -- Viste al personaje con el manto/cuello y sombrero cónico minimalista del Viajero Silencioso + bufanda física
@@ -146,6 +159,18 @@ local function attachSilentTravelerAttire(character: Model): ()
 	vf.ApplyAtCenterOfMass = true
 	vf.Parent = hrp
 	gravityForce = vf
+
+	local swimLv = charCleanup:addInstance(Instance.new("LinearVelocity"))
+	swimLv.Name = "EscalaUnderwaterSwimVelocity"
+	swimLv.Attachment0 = rootAtt
+	swimLv.RelativeTo = Enum.ActuatorRelativeTo.World
+	swimLv.VelocityConstraintMode = Enum.VelocityConstraintMode.Line
+	swimLv.LineDirection = Vector3.yAxis
+	swimLv.LineVelocity = 0
+	swimLv.MaxForce = 0
+	swimLv.Parent = hrp
+	underwaterSwimVelocity = swimLv
+
 	updateGravityForce(character)
 
 	-- 2. Emisor de partículas sutiles en pisadas
@@ -360,10 +385,22 @@ function CharacterController.setSoloMode(solo: boolean): ()
 end
 
 function CharacterController.requestBufferedJump(): ()
-	if movementLocked then
+	if movementLocked or vehicleMounted then
 		return
 	end
 	lastJumpRequestClock = os.clock()
+end
+
+function CharacterController.setVehicleMounted(isMounted: boolean): ()
+	vehicleMounted = isMounted
+	updateGravityForce(localPlayer.Character)
+	if underwaterSwimVelocity ~= nil and isMounted then
+		underwaterSwimVelocity.MaxForce = 0
+	end
+end
+
+function CharacterController.setVerticalSwimInput(val: number): ()
+	verticalSwimInput = math.clamp(val, -1, 1)
 end
 
 function CharacterController.getRootPart(): BasePart?
@@ -410,6 +447,29 @@ function CharacterController.init(): ()
 
 		-- Actualizar fuerza de gravedad local por si cambió la masa ensamblada
 		updateGravityForce(char)
+
+		-- Flotabilidad subacuática 3D sin ahogamiento (Mundo 4) e inercia suave en sal/hielo (Mundo 3)
+		if underwaterSwimVelocity ~= nil then
+			if currentWorldConfig.isUnderwater and not vehicleMounted and not movementLocked then
+				underwaterSwimVelocity.MaxForce = hrp.AssemblyMass * 140
+				local targetSwimY = if math.abs(verticalSwimInput) > 0.05 then (verticalSwimInput * 17) else -1.1
+				underwaterSwimVelocity.LineVelocity = underwaterSwimVelocity.LineVelocity
+					+ (targetSwimY - underwaterSwimVelocity.LineVelocity) * (1 - math.exp(-6 * clampedDt))
+			else
+				underwaterSwimVelocity.MaxForce = 0
+			end
+		end
+
+		if currentWorldConfig.lowFrictionSurface and not vehicleMounted and not movementLocked and hum.FloorMaterial ~= Enum.Material.Air then
+			local moveDir = hum.MoveDirection
+			local desiredXZ = Vector3.new(moveDir.X, 0, moveDir.Z) * hum.WalkSpeed
+			lowFrictionVelXZ = lowFrictionVelXZ:Lerp(desiredXZ, 1 - math.exp(-3.4 * clampedDt))
+			if moveDir.Magnitude < 0.05 and lowFrictionVelXZ.Magnitude > 0.4 then
+				hrp.AssemblyLinearVelocity = Vector3.new(lowFrictionVelXZ.X, hrp.AssemblyLinearVelocity.Y, lowFrictionVelXZ.Z)
+			end
+		else
+			lowFrictionVelXZ = Vector3.zero
+		end
 
 		-- Coyote Time + Jump Buffer suave
 		local now = os.clock()
