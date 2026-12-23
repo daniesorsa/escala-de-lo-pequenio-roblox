@@ -1,0 +1,12 @@
+# Roblox / Rojo / Luau artifacts
+*.rbxlx.lock
+*.rbxl.lock
+sourcemap.json
+/build/
+/.rojo/
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+*.tmp
